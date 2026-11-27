@@ -37,3 +37,16 @@ export function mergeAfterFlush(current, processed, failed) {
   );
   return [...untouched, ...retry];
 }
+
+// Cached plan entries a sign-in may adopt as the signed-in user's own writes:
+// never synced, not on the server and not queued by anyone. A key that another
+// account (or a write from before the uid tag) has queued is that account's
+// unsynced entry, not guest data, so it is left alone.
+export function adoptableEntries(cached, serverEntries, writes, keyOf) {
+  const onServer = new Set(list(serverEntries).map(keyOf));
+  const queued = new Set(list(writes).map(write => write.key));
+  return list(cached).filter(entry => {
+    const key = keyOf(entry);
+    return !entry.firestoreId && !onServer.has(key) && !queued.has(key);
+  });
+}

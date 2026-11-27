@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { belongsTo, pendingWritesFor, queueWrite, removeWrite, mergeAfterFlush } from '../src/utils/pendingWrites.js';
+import { belongsTo, pendingWritesFor, queueWrite, removeWrite, mergeAfterFlush, adoptableEntries } from '../src/utils/pendingWrites.js';
 
 const write = (uid, key, createdAt = 1, extra = {}) => ({ op: 'upsert', uid, key, createdAt, entry: { hours: 1 }, ...extra });
 
@@ -51,4 +51,24 @@ test('after a flush other users\' and newly queued writes survive, failures retr
   assert.deepEqual(merged, [bob, legacy, newer, fresh]);
   // Without a newer replacement the failed write is retried.
   assert.deepEqual(mergeAfterFlush([a1, a2, bob], [a1, a2], [a2]), [bob, a2]);
+});
+
+test('sign-in adopts only guest plan entries, never another account\'s unsynced ones', () => {
+  const keyOf = entry => `${entry.scope}:${entry.subjectId}:${entry.day}`;
+  const entry = (subjectId, extra = {}) => ({ subjectId, scope: 'weekly', day: 1, hours: 2, ...extra });
+  const guest = entry('g');
+  const synced = entry('s', { firestoreId: 'fs1' });
+  const onServer = entry('srv');
+  const bobsUnsynced = entry('b');
+  const legacyUnsynced = entry('l');
+  const alicesQueued = entry('a');
+  const cached = [guest, synced, onServer, bobsUnsynced, legacyUnsynced, alicesQueued, null];
+  const writes = [
+    write('bob', keyOf(bobsUnsynced), 1, { entry: bobsUnsynced }),
+    { op: 'upsert', key: keyOf(legacyUnsynced), createdAt: 2, entry: legacyUnsynced },
+    write('alice', keyOf(alicesQueued), 3, { entry: alicesQueued }),
+  ];
+  assert.deepEqual(adoptableEntries(cached, [onServer], writes, keyOf), [guest]);
+  assert.deepEqual(adoptableEntries(cached, [], [], keyOf).length, 5);
+  assert.deepEqual(adoptableEntries('broken', null, undefined, keyOf), []);
 });

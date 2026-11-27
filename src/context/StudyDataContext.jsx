@@ -15,7 +15,7 @@ import {
   updatePlanEntry as fsUpdatePlanEntry,
   deletePlanEntry as fsDeletePlanEntry,
 } from '../services/firebaseService';
-import { pendingWritesFor, queueWrite, removeWrite, mergeAfterFlush } from '../utils/pendingWrites.js';
+import { pendingWritesFor, queueWrite, removeWrite, mergeAfterFlush, adoptableEntries } from '../utils/pendingWrites.js';
 
 // Single shared store for subjects + sessions. One fetch per session,
 // shared across every page. Guest mode reads/writes localStorage; signed-in
@@ -141,14 +141,9 @@ export function StudyDataProvider({ children }) {
       let pendingPlanWrites = pendingWritesFor(allPendingWrites, user.uid);
 
       if (Array.isArray(fsPlan)) {
-        const localOnly = cachedPlan.filter(entry => {
-          const key = planEntryWriteKey(entry);
-          return (
-            !entry.firestoreId &&
-            !fsPlan.some(serverEntry => planEntryWriteKey(serverEntry) === key) &&
-            !pendingPlanWrites.some(write => write.key === key)
-          );
-        });
+        // Checked against every queued write, not just this user's: an entry
+        // another account queued must not be adopted into this one.
+        const localOnly = adoptableEntries(cachedPlan, fsPlan, allPendingWrites, planEntryWriteKey);
 
         if (localOnly.length > 0) {
           const adopted = localOnly.map(entry => ({
