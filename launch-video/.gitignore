@@ -1,0 +1,11 @@
+# Generated — rebuild with the steps in README.md. Footage and stills are large.
+node_modules/
+footage/
+stills/
+out/
+comp/fonts/
+audio/*.wav
+audio/onsets.json
+audio/*-vo.json
+capture/bank-shot.png
+__pycache__/
