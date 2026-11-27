@@ -278,8 +278,18 @@ service cloud.firestore {
       && isOptionalTimestamp(data, 'updatedAt');
     }
 
+    // Profile doc holds only what initializeUserProfile writes.
+    function isValidUserProfile(data) {
+      return data.keys().hasOnly(['displayName', 'email', 'createdAt'])
+        && isOptionalString(data, 'displayName', 256)
+        && isOptionalString(data, 'email', 320)
+        && isOptionalTimestamp(data, 'createdAt');
+    }
+
     match /studyflow_v1/{userId} {
-      allow read, write: if isOwner(userId);
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && isValidUserProfile(request.resource.data);
 
       match /subjects/{subjectId} {
         allow read: if isOwner(userId);
