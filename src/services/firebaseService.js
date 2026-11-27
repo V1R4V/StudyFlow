@@ -1,4 +1,5 @@
 import { sessionTimingFields } from '../utils/sessionTiming';
+import { guestRecordsOnly } from '../utils/guestData';
 import {
   collection,
   addDoc,
@@ -482,8 +483,9 @@ export async function syncUserDataOnLogin(userId, userInfo) {
     let fsSubjects = await getSubjects(userId);
 
     if (fsSubjects.length === 0) {
-      const localSubjects = JSON.parse(localStorage.getItem(SUBJECTS_KEY) || '[]');
-      const localSessions = JSON.parse(localStorage.getItem(SESSIONS_KEY) || '[]');
+      // Only data made as a guest; a previous account's cached copy stays out.
+      const localSubjects = guestRecordsOnly(JSON.parse(localStorage.getItem(SUBJECTS_KEY) || '[]'));
+      const localSessions = guestRecordsOnly(JSON.parse(localStorage.getItem(SESSIONS_KEY) || '[]'));
 
       const safeSubjects = localSubjects
         .map(normalizeSubject)
