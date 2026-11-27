@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Button } from 'react-bootstrap';
 import ReminderPills from './ReminderPills';
 import { IconCheck, IconClose, IconTrash, IconList, IconNote } from './ReminderIcons';
+import { useDraft, useRestoredDraft } from '../hooks/useDraft';
+import { draftField } from '../utils/drafts';
 
 const NOTE_SAVE_DELAY_MS = 700;
 
@@ -11,9 +13,15 @@ function newItemId() {
 
 // Mount with key={reminder.key} so local text state resets per reminder.
 export default function ReminderEditor({ reminder, subjects, onUpdate, onToggle, onDelete, onClose }) {
-  const [title, setTitle] = useState(reminder.title);
-  const [note, setNote] = useState(reminder.note);
-  const [newItem, setNewItem] = useState('');
+  // Typing that hasn't been saved yet survives a reload; once it matches the
+  // saved reminder the draft is dropped.
+  const formKey = `reminder-edit:${reminder.key}`;
+  const baseline = { title: reminder.title, note: reminder.note, newItem: '' };
+  const restored = useRestoredDraft(formKey, baseline);
+  const [title, setTitle] = useState(() => draftField(restored, 'title', reminder.title));
+  const [note, setNote] = useState(() => draftField(restored, 'note', reminder.note));
+  const [newItem, setNewItem] = useState(() => draftField(restored, 'newItem', ''));
+  const clearDraft = useDraft(formKey, { title, note, newItem }, baseline);
 
   // Notes save shortly after typing pauses; blur saves immediately.
   useEffect(() => {
@@ -65,7 +73,7 @@ export default function ReminderEditor({ reminder, subjects, onUpdate, onToggle,
           onBlur={commitTitle}
           onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}
         />
-        <button type="button" className="sf-icon-btn sf-rem-editor-close" onClick={onClose} aria-label="Close details">
+        <button type="button" className="sf-icon-btn sf-rem-editor-close" onClick={() => { clearDraft(); onClose(); }} aria-label="Close details">
           <IconClose size={16} />
         </button>
       </div>
@@ -119,7 +127,7 @@ export default function ReminderEditor({ reminder, subjects, onUpdate, onToggle,
         <span className="small text-muted">
           Created {new Date(reminder.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
         </span>
-        <Button variant="outline-danger" size="sm" className="sf-action-button" onClick={() => onDelete(reminder.key)}>
+        <Button variant="outline-danger" size="sm" className="sf-action-button" onClick={() => { clearDraft(); onDelete(reminder.key); }}>
           <IconTrash size={14} /> Delete
         </Button>
       </div>

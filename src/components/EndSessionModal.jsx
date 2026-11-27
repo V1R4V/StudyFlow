@@ -6,6 +6,8 @@ import { localDateString } from '../utils/sessions';
 import { timingValidationError } from '../utils/sessionTiming';
 import { useTimeZone } from '../hooks/useTimeZone';
 import { zonedDateTimeInput, parseZonedDateTime } from '../utils/timeZone';
+import { useDraft, useRestoredDraft } from '../hooks/useDraft';
+import { draftField } from '../utils/drafts';
 
 const MAX_NOTES = 500;
 const MAX_HOURS = 24;
@@ -56,18 +58,41 @@ export default function EndSessionModal(props) {
   const trackedSeconds = trackedSecondsFromProps(props);
   const trackedHM = splitHM(trackedSeconds);
 
-  const [rating, setRating] = useState(() => clampRating(props.initialRating ?? 4));
-  const [notes, setNotes] = useState(props.initialNotes || '');
-  const [startInput, setStartInput] = useState(() => minuteInput(props.initialStartedAt, timeZone));
-  const [endInput, setEndInput] = useState(() => minuteInput(props.initialEndedAt, timeZone));
+  // Drafts are kept only when the caller passes a draftKey.
+  const baseline = {
+    rating: clampRating(props.initialRating ?? 4),
+    notes: props.initialNotes || '',
+    startInput: minuteInput(props.initialStartedAt, timeZone),
+    endInput: minuteInput(props.initialEndedAt, timeZone),
+    date: props.showDateField ? props.initialDate || todayISO() : null,
+    hours: trackedHM.hours,
+    minutes: trackedHM.minutes,
+    distractions: Math.max(0, Math.floor(Number(props.initialDistractions) || 0)),
+    timeZone,
+  };
+  const restored = useRestoredDraft(props.draftKey, baseline);
+  const [rating, setRating] = useState(() => clampRating(draftField(restored, 'rating', baseline.rating)));
+  const [notes, setNotes] = useState(() => draftField(restored, 'notes', baseline.notes).slice(0, MAX_NOTES));
+  const [startInput, setStartInput] = useState(() => draftField(restored, 'startInput', baseline.startInput));
+  const [endInput, setEndInput] = useState(() => draftField(restored, 'endInput', baseline.endInput));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const [date, setDate] = useState(props.initialDate || todayISO());
-  const [hours, setHours] = useState(trackedHM.hours);
-  const [minutes, setMinutes] = useState(trackedHM.minutes);
+  const [date, setDate] = useState(() => draftField(restored, 'date', props.initialDate || todayISO()));
+  const [hours, setHours] = useState(() => clampInt(draftField(restored, 'hours', trackedHM.hours), 0, MAX_HOURS));
+  const [minutes, setMinutes] = useState(() => clampInt(draftField(restored, 'minutes', trackedHM.minutes), 0, 59));
   const [distractions, setDistractions] = useState(
-    Math.max(0, Math.floor(Number(props.initialDistractions) || 0))
+    () => Math.max(0, Math.floor(Number(draftField(restored, 'distractions', baseline.distractions)) || 0))
   );
+  const clearDraft = useDraft(props.draftKey, {
+    rating, notes, startInput, endInput,
+    date: props.showDateField ? date : null,
+    hours, minutes, distractions, timeZone,
+  }, baseline);
+
+  function discard() {
+    clearDraft();
+    props.onDiscard();
+  }
 
   const isOverridden =
     hours !== trackedHM.hours || minutes !== trackedHM.minutes;
@@ -110,6 +135,7 @@ export default function EndSessionModal(props) {
     setSaveError('');
     try {
       await props.onSave(payload);
+      clearDraft();
     } catch {
       setSaveError('Could not save your session. Your changes are still here. Please try again.');
     } finally {
@@ -120,7 +146,7 @@ export default function EndSessionModal(props) {
   const trackedHint = formatTrackedHint(trackedSeconds);
 
   return (
-    <Modal show={props.show} onHide={saving ? undefined : props.onDiscard} centered scrollable backdrop={saving ? 'static' : true} keyboard={!saving}>
+    <Modal show={props.show} onHide={saving ? undefined : discard} centered scrollable backdrop={saving ? 'static' : true} keyboard={!saving}>
       <Form onKeyDownCapture={event => {
         if (event.key === 'Escape' && event.currentTarget.querySelector('[data-dates-dropdown]')) event.preventDefault();
       }} onSubmit={handleSubmit} className="d-flex flex-column" style={{ minHeight: 0 }}>
@@ -296,7 +322,7 @@ export default function EndSessionModal(props) {
           </Form.Group>
         </Modal.Body>
         <Modal.Footer>
-          <Button type="button" variant="outline-secondary" onClick={props.onDiscard} disabled={saving}>
+          <Button type="button" variant="outline-secondary" onClick={discard} disabled={saving}>
             {props.discardLabel || 'Discard'}
           </Button>
           <Button type="submit" variant="primary" disabled={saving || Boolean(timingError || durationError)}>

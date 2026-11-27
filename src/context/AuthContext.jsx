@@ -4,6 +4,7 @@ import {
   syncUserDataOnLogin,
   clearLocalDataOnLogout,
 } from '../services/firebaseService';
+import { clearUserDrafts, getStorage, pruneExpiredDrafts } from '../utils/drafts';
 
 const AuthContext = createContext(null);
 
@@ -21,6 +22,7 @@ export function AuthProvider({ children }) {
     const prevUid = prevUidRef.current;
 
     if (newUid && newUid !== prevUid) {
+      pruneExpiredDrafts(getStorage());
       // Signed in (or switched accounts), pull from Firestore, migrating
       // any guest data on first login.
       syncUserDataOnLogin(newUid, {
@@ -33,6 +35,8 @@ export function AuthProvider({ children }) {
       // pulls it back down on next sign-in. This also fires
       // 'studyflow:data-changed' so the contexts re-render to an empty state.
       clearLocalDataOnLogout();
+      // Form drafts are per user; none outlive a sign-out on this device.
+      clearUserDrafts(getStorage(), prevUid);
     }
 
     prevUidRef.current = newUid;

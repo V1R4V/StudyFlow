@@ -4,6 +4,8 @@ import ReminderPills from './ReminderPills';
 import { parseQuickAdd, subjectSuggestions } from '../utils/reminderParse';
 import { subjectRefId } from '../utils/reminders';
 import { IconPlus, IconNote } from './ReminderIcons';
+import { useDraft, useRestoredDraft } from '../hooks/useDraft';
+import { draftField } from '../utils/drafts';
 
 const KEEP_OPEN_KEY = 'studyflow-composer-keep-open';
 const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
@@ -35,6 +37,17 @@ function Highlights({ text, tokens }) {
 }
 
 const emptyDraft = () => ({ text: '', note: '', manual: {}, skipKinds: [] });
+const EMPTY_DRAFT = emptyDraft();
+
+function restoreDraft(saved) {
+  if (!saved) return emptyDraft();
+  return {
+    text: draftField(saved, 'text', ''),
+    note: draftField(saved, 'note', ''),
+    manual: draftField(saved, 'manual', {}),
+    skipKinds: draftField(saved, 'skipKinds', []).filter(kind => typeof kind === 'string'),
+  };
+}
 
 // Collapsed: a quiet "Add reminder" row. Open: a natural-language title
 // ("Quiz tomorrow 3pm #CS564 !!"), optional notes, and the property pills.
@@ -42,7 +55,10 @@ const emptyDraft = () => ({ text: '', note: '', manual: {}, skipKinds: [] });
 export default function ReminderComposer({ open, onOpenChange, onAdd, subjects, defaults, compact = false, label = 'Add reminder', shortcut, seed }) {
   const titleId = useId();
   const textareaRef = useRef(null);
-  const [draft, setDraft] = useState(emptyDraft);
+  const formKey = compact ? 'reminder-quick' : 'reminder-new';
+  const restored = useRestoredDraft(formKey, EMPTY_DRAFT);
+  const [draft, setDraft] = useState(() => restoreDraft(restored));
+  const clearDraft = useDraft(formKey, draft, EMPTY_DRAFT);
   const [caret, setCaret] = useState(0);
   const [activeSuggestion, setActiveSuggestion] = useState(0);
   const [keepOpen, setKeepOpen] = useState(readKeepOpen);
@@ -115,6 +131,7 @@ export default function ReminderComposer({ open, onOpenChange, onAdd, subjects, 
     if (!parsed.title || saving) return;
     setSaving(true);
     await onAdd({ ...value, title: parsed.title, note: draft.note.trim() });
+    clearDraft();
     setSaving(false);
     setDraft(emptyDraft());
     setCaret(0);
@@ -144,9 +161,14 @@ export default function ReminderComposer({ open, onOpenChange, onAdd, subjects, 
     if (event.key === 'Escape' && !inMenu) {
       event.stopPropagation();
       if (hash) setCaret(0);
-      else onOpenChange(false);
+      else cancel();
     }
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit(event);
+  }
+
+  function cancel() {
+    clearDraft();
+    onOpenChange(false);
   }
 
   function toggleKeepOpen(next) {
@@ -211,7 +233,7 @@ export default function ReminderComposer({ open, onOpenChange, onAdd, subjects, 
             checked={keepOpen} onChange={event => toggleKeepOpen(event.target.checked)} />
         )}
         <div className="d-flex gap-2 ms-auto">
-          <Button variant="outline-secondary" size="sm" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline-secondary" size="sm" onClick={cancel}>Cancel</Button>
           <Button type="submit" variant="primary" size="sm" disabled={!parsed.title || saving}>Add reminder</Button>
         </div>
       </div>

@@ -1,6 +1,8 @@
 import { useState, useRef } from 'react';
 import { Card, Form, Button, Alert } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
+import { useDraft, useRestoredDraft } from '../hooks/useDraft';
+import { draftField } from '../utils/drafts';
 
 const RAINBOW_GRADIENT =
   'conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #84cc16, #10b981, #06b6d4, #3b82f6, #8b5cf6, #d946ef, #ec4899, #ef4444)';
@@ -28,11 +30,15 @@ export default function SubjectForm(props) {
   const { initial, onAdd, onSave, onCancel } = props;
   const isEdit = Boolean(initial);
 
-  const [name, setName] = useState(initial?.name ?? '');
-  const [color, setColor] = useState(initial?.color ?? COLOR_OPTIONS[0].value);
+  const formKey = isEdit ? `subject-edit:${initial.id}` : 'subject-new';
+  const baseline = { name: initial?.name ?? '', color: initial?.color ?? COLOR_OPTIONS[0].value };
+  const restored = useRestoredDraft(formKey, baseline);
+  const [name, setName] = useState(() => draftField(restored, 'name', baseline.name));
+  const [color, setColor] = useState(() => draftField(restored, 'color', baseline.color));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const colorInputRef = useRef(null);
+  const clearDraft = useDraft(formKey, { name, color }, baseline);
 
   const isCustomColor = !COLOR_OPTIONS.some(c => c.value.toLowerCase() === color.toLowerCase());
 
@@ -52,8 +58,10 @@ export default function SubjectForm(props) {
     try {
       if (isEdit) {
         await onSave({ name: trimmedName, color });
+        clearDraft();
       } else {
         await onAdd({ id: Date.now(), name: trimmedName, color, dailyGoal: 0, weeklyGoal: 0, totalTimeSpent: 0 });
+        clearDraft();
         setName('');
         setColor(COLOR_OPTIONS[0].value);
       }
@@ -73,7 +81,7 @@ export default function SubjectForm(props) {
             <Button
               variant="link"
               className="p-0 text-muted"
-              onClick={onCancel}
+              onClick={() => { clearDraft(); onCancel(); }}
               style={{ textDecoration: 'none', fontSize: '0.85rem' }}
             >
               Cancel

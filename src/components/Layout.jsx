@@ -23,6 +23,7 @@ export default function Layout() {
           initialEndedAt={pendingSession.endedAt}
           requireTiming={true}
           initialDistractions={pendingSession.distractions}
+          draftKey={`session-end:${pendingSession.startedAt ?? pendingSession.endedAt ?? 'current'}`}
           onSave={saveSession}
           onDiscard={discardSession}
         />

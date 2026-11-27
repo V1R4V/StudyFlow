@@ -837,6 +837,7 @@ export default function Sessions() {
           initialStartedAt={editing.startedAt}
           initialEndedAt={editing.endedAt}
           initialDistractions={editing.distractions || 0}
+          draftKey={`session-edit:${editing.id}`}
           showDateField={true}
           saveLabel="Save changes"
           discardLabel="Cancel"
