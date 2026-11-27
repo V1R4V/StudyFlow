@@ -15,6 +15,7 @@ import {
   updatePlanEntry as fsUpdatePlanEntry,
   deletePlanEntry as fsDeletePlanEntry,
 } from '../services/firebaseService';
+import { pendingWritesFor, queueWrite, removeWrite, mergeAfterFlush } from '../utils/pendingWrites.js';
 
 // Single shared store for subjects + sessions. One fetch per session,
 // shared across every page. Guest mode reads/writes localStorage; signed-in
@@ -85,23 +86,15 @@ function planEntryWriteKey(entry) {
   return planWriteKey(entry.subjectId, entry.scope, entry.day, entry.date);
 }
 
-function queuePendingPlanWrite(write) {
+// Queued writes are tagged with the uid that made them. Only the signed-in
+// user's writes are applied or flushed; other users' writes stay queued.
+function queuePendingPlanWrite(uid, write) {
   const key = write.key || planEntryWriteKey(write.entry || write);
-  const pending = readPendingPlanWrites().filter(item => item.key !== key);
-
-  if (write.op === 'delete' && !write.firestoreId) {
-    writePendingPlanWrites(pending);
-    return;
-  }
-
-  writePendingPlanWrites([
-    ...pending,
-    { ...write, key, createdAt: write.createdAt || Date.now() },
-  ]);
+  writePendingPlanWrites(queueWrite(readPendingPlanWrites(), { ...write, key }, uid));
 }
 
-function removePendingPlanWrite(key) {
-  writePendingPlanWrites(readPendingPlanWrites().filter(item => item.key !== key));
+function removePendingPlanWrite(uid, key) {
+  writePendingPlanWrites(removeWrite(readPendingPlanWrites(), key, uid));
 }
 
 function applyPendingPlanWrites(entries, writes) {
@@ -144,7 +137,8 @@ export function StudyDataProvider({ children }) {
       setSubjects(fsSubjects);
       setSessions(fsSessions);
       const cachedPlan = readGuestPlanEntries();
-      let pendingPlanWrites = readPendingPlanWrites();
+      const allPendingWrites = readPendingPlanWrites();
+      let pendingPlanWrites = pendingWritesFor(allPendingWrites, user.uid);
 
       if (Array.isArray(fsPlan)) {
         const localOnly = cachedPlan.filter(entry => {
@@ -157,16 +151,15 @@ export function StudyDataProvider({ children }) {
         });
 
         if (localOnly.length > 0) {
-          pendingPlanWrites = [
-            ...pendingPlanWrites,
-            ...localOnly.map(entry => ({
-              op: 'upsert',
-              key: planEntryWriteKey(entry),
-              entry,
-              createdAt: Date.now(),
-            })),
-          ];
-          writePendingPlanWrites(pendingPlanWrites);
+          const adopted = localOnly.map(entry => ({
+            op: 'upsert',
+            key: planEntryWriteKey(entry),
+            entry,
+            uid: user.uid,
+            createdAt: Date.now(),
+          }));
+          pendingPlanWrites = [...pendingPlanWrites, ...adopted];
+          writePendingPlanWrites([...allPendingWrites, ...adopted]);
         }
       }
 
@@ -337,7 +330,7 @@ export function StudyDataProvider({ children }) {
   }
 
   async function flushPendingPlanWrites(userId) {
-    const pending = readPendingPlanWrites();
+    const pending = pendingWritesFor(readPendingPlanWrites(), userId);
     if (!userId || pending.length === 0 || planSyncInFlight) return;
 
     planSyncInFlight = true;
@@ -369,7 +362,8 @@ export function StudyDataProvider({ children }) {
         else remaining.push(write);
       }
 
-      writePendingPlanWrites(remaining);
+      // Re-read: other users' writes and anything queued during the flush stay.
+      writePendingPlanWrites(mergeAfterFlush(readPendingPlanWrites(), pending, remaining));
 
       if (synced.length > 0) {
         setPlanEntries(prev => {
@@ -389,7 +383,7 @@ export function StudyDataProvider({ children }) {
     if (!user || authLoading) return;
 
     function retryPlanSync() {
-      if (readPendingPlanWrites().length > 0) {
+      if (pendingWritesFor(readPendingPlanWrites(), user.uid).length > 0) {
         flushPendingPlanWrites(user.uid);
       }
     }
@@ -439,16 +433,16 @@ export function StudyDataProvider({ children }) {
       if (user && existing?.firestoreId) {
         const ok = await fsDeletePlanEntry(user.uid, existing.firestoreId);
         if (!ok) {
-          queuePendingPlanWrite({
+          queuePendingPlanWrite(user.uid, {
             op: 'delete',
             key: planWriteKey(subjectId, safeScope, key.day, key.date),
             firestoreId: existing.firestoreId,
           });
         } else {
-          removePendingPlanWrite(planWriteKey(subjectId, safeScope, key.day, key.date));
+          removePendingPlanWrite(user.uid, planWriteKey(subjectId, safeScope, key.day, key.date));
         }
       } else if (user) {
-        removePendingPlanWrite(planWriteKey(subjectId, safeScope, key.day, key.date));
+        removePendingPlanWrite(user.uid, planWriteKey(subjectId, safeScope, key.day, key.date));
       }
       return;
     }
@@ -469,21 +463,21 @@ export function StudyDataProvider({ children }) {
     if (existing?.firestoreId) {
       const ok = await fsUpdatePlanEntry(user.uid, existing.firestoreId, { hours: h });
       if (!ok) {
-        queuePendingPlanWrite({
+        queuePendingPlanWrite(user.uid, {
           op: 'upsert',
           key: planWriteKey(subjectId, safeScope, key.day, key.date),
           entry: localEntry,
           firestoreId: existing.firestoreId,
         });
       } else {
-        removePendingPlanWrite(planWriteKey(subjectId, safeScope, key.day, key.date));
+        removePendingPlanWrite(user.uid, planWriteKey(subjectId, safeScope, key.day, key.date));
       }
       return;
     }
 
     const saved = await fsAddPlanEntry(user.uid, localEntry);
     if (saved) {
-      removePendingPlanWrite(planWriteKey(subjectId, safeScope, key.day, key.date));
+      removePendingPlanWrite(user.uid, planWriteKey(subjectId, safeScope, key.day, key.date));
       setPlanEntries(prev => {
         const base = Array.isArray(prev) ? prev : [];
         return base.map(entry =>
@@ -493,7 +487,7 @@ export function StudyDataProvider({ children }) {
         );
       });
     } else {
-      queuePendingPlanWrite({
+      queuePendingPlanWrite(user.uid, {
         op: 'upsert',
         key: planWriteKey(subjectId, safeScope, key.day, key.date),
         entry: localEntry,
