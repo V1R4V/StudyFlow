@@ -35,6 +35,11 @@ docs
 .env.production
 .env.test
 .env.staging
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
 
 # Firebase (if you ever use Firebase CLI or Admin SDK)
 firebase-debug.log
