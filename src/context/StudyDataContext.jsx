@@ -225,13 +225,15 @@ export function StudyDataProvider({ children }) {
 
   // ---------- Mutations ----------
 
+  // Returns the saved subject (with firestoreId when signed in) or null.
   async function addSubject(subject) {
     if (user) {
-      await fsAddSubject(user.uid, subject);
+      const saved = await fsAddSubject(user.uid, subject);
       await refresh();
-    } else {
-      setSubjects(prev => [...prev, subject]);
+      return saved;
     }
+    setSubjects(prev => [...prev, subject]);
+    return subject;
   }
 
   async function updateSubject(localId, updates) {

@@ -1,0 +1,89 @@
+/* Agent page. Colors come from the theme tokens so dark mode just works. */
+.sf-agent-chat {
+  display: flex;
+  flex-direction: column;
+  height: min(72vh, 760px);
+}
+.sf-agent-scroll {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+.sf-agent-msg {
+  max-width: min(80%, 640px);
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+}
+.sf-agent-user {
+  align-self: flex-end;
+  background: var(--primary);
+  color: #fff;
+}
+.sf-agent-assistant {
+  align-self: flex-start;
+  background: var(--bg-light);
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
+}
+.sf-agent-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+}
+.sf-agent-action {
+  align-self: flex-start;
+  display: flex;
+  gap: var(--spacing-sm);
+  align-items: center;
+  font-size: var(--font-xs);
+  color: var(--muted-strong);
+  padding: 0.25rem 0.6rem;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-full);
+}
+.sf-agent-action-status { font-weight: 600; }
+.sf-agent-action-done .sf-agent-action-status { color: var(--success-text); }
+.sf-agent-action-failed .sf-agent-action-status { color: var(--danger-text); }
+[data-theme="dark"] .sf-agent-action-done .sf-agent-action-status { color: var(--success); }
+[data-theme="dark"] .sf-agent-action-failed .sf-agent-action-status { color: var(--danger); }
+.sf-agent-approval {
+  align-self: flex-start;
+  max-width: min(90%, 640px);
+  padding: var(--spacing-md);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+  color: var(--text-dark);
+  font-size: var(--font-sm);
+}
+.sf-agent-thinking {
+  font-size: var(--font-sm);
+  color: var(--text-light);
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+.sf-agent-empty {
+  color: var(--text-light);
+  font-size: var(--font-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+}
+.sf-agent-suggestion {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  color: var(--text-dark);
+  padding: 0.35rem 0.85rem;
+  font-size: var(--font-sm);
+  text-align: left;
+}
+.sf-agent-suggestion:hover { border-color: var(--primary); }
+.sf-agent-chat textarea { resize: none; }

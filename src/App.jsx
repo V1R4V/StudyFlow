@@ -16,6 +16,7 @@ const Sessions = lazy(() => import('./pages/Sessions'));
 const SubjectManager = lazy(() => import('./pages/SubjectManager'));
 const Statistics = lazy(() => import('./pages/Statistics'));
 const Reminders = lazy(() => import('./pages/Reminders'));
+const Agent = lazy(() => import('./pages/Agent'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const Login = lazy(() => import('./pages/Login'));
 const Landing = lazy(() => import('./pages/Landing'));
@@ -107,6 +108,7 @@ function AppRoutes() {
           <Route path="sessions" element={<Sessions />} />
           <Route path="statistics" element={<Statistics />} />
           <Route path="reminders" element={<Reminders />} />
+          <Route path="agent" element={<Agent />} />
           <Route path="settings" element={<Settings />} />
         </Route>
         <Route path="*" element={<NotFound />} />
