@@ -1,0 +1,118 @@
+// Runs Claude Code headless on the owner's Mac, signed in with their own
+// Claude account (no API key). Claude gets no tools, no MCP servers, no
+// plugins, hooks, skills or settings files and an empty working directory, so
+// all it can do is read the prompt and answer in the proposal schema.
+import { spawn as nodeSpawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { proposalSchema } from '../src/agent/toolSchemas.js';
+import { SYSTEM_PROMPT } from './prompt.mjs';
+
+export const TIMEOUT_MS = 180_000;
+const MAX_OUTPUT_CHARS = 2_000_000;
+const MODEL_PATTERN = /^[A-Za-z0-9._[\]-]{1,64}$/;
+
+// Only what the CLI needs to find its own sign-in. ANTHROPIC_API_KEY and
+// friends are left out on purpose, so a key in the shell never takes over
+// from the Claude subscription login.
+const ENV_ALLOWLIST = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'CLAUDE_CONFIG_DIR'];
+
+export function childEnv(env = process.env) {
+  const out = {};
+  for (const key of ENV_ALLOWLIST) if (typeof env[key] === 'string') out[key] = env[key];
+  return out;
+}
+
+export function claudeArgs({ model } = {}) {
+  const args = [
+    '--print',
+    '--output-format', 'json',
+    '--safe-mode', // no CLAUDE.md, skills, plugins, hooks, MCP servers or custom agents
+    '--restricted', // ignore user, project and local settings files
+    '--tools', '', // no built-in tools at all
+    '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
+    '--disable-slash-commands',
+    '--no-session-persistence',
+    '--permission-prompts', 'none',
+    '--system-prompt', SYSTEM_PROMPT,
+    '--json-schema', JSON.stringify(proposalSchema()),
+  ];
+  if (model) {
+    if (!MODEL_PATTERN.test(model)) throw new Error('STUDYFLOW_CLAUDE_MODEL has an unexpected format.');
+    args.push('--model', model);
+  }
+  return args;
+}
+
+// A friendly message for the Agent page. Never includes the CLI's own text,
+// which could hold account details.
+export function explainFailure(diagnostic) {
+  const text = String(diagnostic || '');
+  if (/usage limit|rate limit|too many requests|overloaded/i.test(text)) return 'Claude usage limit reached. Try again later.';
+  if (/not logged in|log ?in|sign ?in|unauthori[sz]ed|authenticat|oauth|credential/i.test(text)) return 'Claude sign-in needs attention on your Mac. Run claude there and sign in.';
+  if (/unknown option|unexpected argument|error: option/i.test(text)) return 'Update Claude Code on your Mac (claude update), then try again.';
+  if (/model/i.test(text) && /not found|not available|invalid|access/i.test(text)) return 'That Claude model is not available to your account.';
+  return 'Claude could not finish the request. Try again.';
+}
+
+function stripFence(text) {
+  const match = /^\s*```(?:json)?\s*([\s\S]*?)\s*```\s*$/.exec(text);
+  return match ? match[1] : text;
+}
+
+// The CLI prints one JSON result. Returns the raw proposal object (still
+// untrusted: the caller hardens it).
+export function parseClaudeOutput(stdout) {
+  let result;
+  try { result = JSON.parse(stdout); } catch { throw new Error('Claude returned an unreadable response. Try again.'); }
+  if (!result || typeof result !== 'object') throw new Error('Claude returned an unreadable response. Try again.');
+  if (result.is_error || (result.subtype && result.subtype !== 'success')) {
+    throw new Error(explainFailure(`${result.result ?? ''} ${result.subtype ?? ''} ${result.api_error_status ?? ''}`));
+  }
+  if (result.structured_output && typeof result.structured_output === 'object') return result.structured_output;
+  if (typeof result.result === 'string') {
+    try { return JSON.parse(stripFence(result.result)); } catch { /* fall through */ }
+  }
+  throw new Error('Claude returned an unreadable response. Try again.');
+}
+
+export async function runClaude(prompt, { spawn = nodeSpawn, env = process.env, model = env.STUDYFLOW_CLAUDE_MODEL, timeoutMs = TIMEOUT_MS } = {}) {
+  const args = claudeArgs({ model });
+  const dir = await mkdtemp(join(tmpdir(), 'studyflow-agent-'));
+  try {
+    const stdout = await new Promise((resolve, reject) => {
+      const child = spawn(env.STUDYFLOW_CLAUDE_BIN || 'claude', args, { cwd: dir, env: childEnv(env), stdio: ['pipe', 'pipe', 'pipe'] });
+      let output = '';
+      let diagnostic = '';
+      let settled = false;
+      const finish = (fn, value) => { if (!settled) { settled = true; clearTimeout(timer); fn(value); } };
+      // SIGKILL if Claude ignores SIGTERM, so a stuck run can't hold the worker.
+      const stop = reason => {
+        child.kill('SIGTERM');
+        setTimeout(() => child.kill('SIGKILL'), 10_000).unref?.();
+        finish(reject, new Error(reason));
+      };
+      const timer = setTimeout(() => stop('Claude took too long. Try a smaller request.'), timeoutMs);
+      child.stdout.on('data', chunk => { output += chunk; if (output.length > MAX_OUTPUT_CHARS) stop('Claude returned too much text. Try again.'); });
+      child.stderr.on('data', chunk => { diagnostic = (diagnostic + chunk).slice(-16_000); });
+      child.on('error', err => finish(reject, new Error(err?.code === 'ENOENT'
+        ? 'Claude Code was not found on your Mac. Install it and check STUDYFLOW_CLAUDE_BIN or PATH.'
+        : 'Claude could not be started on your Mac.')));
+      child.on('close', code => {
+        if (code === 0) finish(resolve, output);
+        else {
+          // The JSON result explains most failures better than stderr does.
+          let detail = diagnostic;
+          try { const r = JSON.parse(output); detail = `${r.result ?? ''} ${diagnostic}`; } catch { /* not JSON */ }
+          finish(reject, new Error(explainFailure(detail)));
+        }
+      });
+      child.stdin.on('error', () => {});
+      child.stdin.end(prompt);
+    });
+    return parseClaudeOutput(stdout);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

@@ -4,7 +4,7 @@ import { useAuthContext } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useReminders } from '../context/RemindersContext';
 import { badgeCount } from '../utils/reminders';
-import { useAgentAccess } from '../hooks/useAgentAccess';
+import { useAgentStatus } from '../hooks/useAgentStatus';
 
 const IconDashboard = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -132,8 +132,8 @@ export default function Sidebar() {
   const { theme, toggleTheme } = useTheme();
   const { reminders, now } = useReminders();
   const dueCount = badgeCount(reminders, now);
-  // The Agent item shows only for accounts the server has the agent on for.
-  const { enabled: agentEnabled } = useAgentAccess();
+  // The Agent item shows only for the account a Mac worker serves.
+  const { enabled: agentEnabled } = useAgentStatus();
   const navigate = useNavigate();
 
   async function handleSignOut() {

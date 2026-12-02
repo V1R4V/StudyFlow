@@ -27,8 +27,9 @@ export default defineConfig([
     },
   },
   {
-    // Vercel functions and their server-side helpers run on Node.
-    files: ['api/**/*.js', 'server/**/*.js'],
-    languageOptions: { globals: globals.node },
+    // The agent worker runs on Node on the owner's Mac.
+    files: ['worker/**/*.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: globals.node },
   },
 ])

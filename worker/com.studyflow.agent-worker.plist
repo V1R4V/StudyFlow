@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Copy to ~/Library/LaunchAgents/, replace every REPLACE_ value, then load it
+     with launchctl (see README "Agent"). Paths must be absolute. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.studyflow.agent-worker</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>REPLACE_NODE_PATH</string>
+    <string>REPLACE_REPO_PATH/worker/index.mjs</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>REPLACE_REPO_PATH/worker</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>STUDYFLOW_OWNER_UID</key>
+    <string>REPLACE_FIREBASE_UID</string>
+    <key>STUDYFLOW_GOOGLE_ACCOUNT</key>
+    <string>REPLACE_GCLOUD_ACCOUNT_EMAIL</string>
+    <key>STUDYFLOW_PROJECT_ID</key>
+    <string>REPLACE_FIREBASE_PROJECT_ID</string>
+    <!-- Folders that hold node, claude and gcloud (check with: which node claude gcloud). -->
+    <key>PATH</key>
+    <string>REPLACE_HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HOME</key>
+    <string>REPLACE_HOME</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>StandardOutPath</key>
+  <string>REPLACE_HOME/Library/Logs/studyflow-agent-worker.log</string>
+  <key>StandardErrorPath</key>
+  <string>REPLACE_HOME/Library/Logs/studyflow-agent-worker.log</string>
+</dict>
+</plist>

@@ -1,0 +1,136 @@
+// StudyFlow agent worker. Runs on the owner's Mac under launchd, polls the
+// owner's agentJobs in Firestore, asks Claude (the owner's own Claude Code
+// login) for a proposal and stores it for review on the Agent page.
+//
+// It only ever touches studyflow_v1/{STUDYFLOW_OWNER_UID}: it reads that
+// account's study data and writes only the job and the heartbeat. It never
+// writes subjects, sessions, plans or reminders; the owner applies each
+// change from the Agent page, under their own Firebase session and rules.
+import { Firestore, FieldValue, Timestamp } from '@google-cloud/firestore';
+import { OAuth2Client } from 'google-auth-library';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { randomUUID } from 'node:crypto';
+import { AGENT_LIMITS } from '../src/agent/toolSchemas.js';
+import { hardenProposal } from '../src/agent/proposal.js';
+import { buildSnapshot, todayIn, SESSION_LOOKBACK_DAYS } from '../src/agent/snapshot.js';
+import { subjectKey } from '../src/utils/plan.js';
+import { shiftDateStr } from '../src/utils/sessions.js';
+import { buildPrompt, historyFromJobs } from './prompt.mjs';
+import { runClaude } from './claude.mjs';
+import { checkJob, checkOwnerUid } from './guard.mjs';
+
+const VERSION = 1;
+const POLL_MS = 30_000;
+const LEASE_MS = 240_000;
+
+const uid = checkOwnerUid(process.env.STUDYFLOW_OWNER_UID);
+const account = process.env.STUDYFLOW_GOOGLE_ACCOUNT;
+const projectId = process.env.STUDYFLOW_PROJECT_ID;
+if (!account || !projectId) throw new Error('Set STUDYFLOW_GOOGLE_ACCOUNT and STUDYFLOW_PROJECT_ID.');
+
+// Firestore access uses the owner's gcloud login, so no service account key
+// sits on disk. The token is fetched fresh from gcloud and never logged.
+const exec = promisify(execFile);
+const authClient = new OAuth2Client();
+authClient.refreshHandler = async () => ({
+  access_token: (await exec('gcloud', ['auth', 'print-access-token', `--account=${account}`])).stdout.trim(),
+  expiry_date: Date.now() + 50 * 60 * 1000,
+});
+const db = new Firestore({ projectId, authClient });
+const root = db.collection('studyflow_v1').doc(uid);
+const jobs = root.collection('agentJobs');
+const status = root.collection('agentStatus').doc('mac');
+const stamp = () => FieldValue.serverTimestamp();
+
+let busy = false;
+let state = 'ready';
+const heartbeat = () => status.set({
+  state,
+  message: state === 'busy' ? 'Working on a request.' : state === 'error' ? 'Cannot reach Firestore.' : 'Ready.',
+  version: VERSION,
+  updatedAt: stamp(),
+});
+
+const docs = snapshot => snapshot.docs.map(d => ({ firestoreId: d.id, ...d.data() }));
+
+async function propose(ref, jobId) {
+  const job = (await ref.get()).data();
+  const { message, timeZone } = checkJob(job);
+  const { today } = todayIn(timeZone);
+  const [subjects, planEntries, sessions, reminders, recent] = await Promise.all([
+    root.collection('subjects').get().then(docs),
+    root.collection('planEntries').get().then(docs),
+    root.collection('sessions').where('date', '>=', shiftDateStr(today, -SESSION_LOOKBACK_DAYS)).get().then(docs),
+    root.collection('reminders').where('done', '==', false).get().then(docs),
+    jobs.orderBy('createdAt', 'desc').limit(20).get(),
+  ]);
+  const subjectIds = subjects.map(subjectKey);
+  const names = new Map(subjects.map(s => [subjectKey(s), String(s.name || '').slice(0, AGENT_LIMITS.SUBJECT_NAME_MAX)]));
+  const subjectName = id => names.get(id) || 'a subject';
+  const history = historyFromJobs(recent.docs.map(d => ({ id: d.id, data: d.data() })), jobId, { subjectIds, subjectName, today });
+  const snapshot = buildSnapshot({ subjects, sessions, planEntries, reminders, today, timeZone });
+  const raw = await runClaude(buildPrompt({ message, history, snapshot }));
+  // Claude's answer is untrusted: narrow it to changes the app accepts.
+  const draft = hardenProposal(raw, { subjectIds, today });
+  if (!draft.reply && draft.actions.length === 0) throw new Error('Claude returned an empty answer. Try again.');
+  const draftJson = JSON.stringify(draft);
+  if (draftJson.length > AGENT_LIMITS.MAX_DRAFT_CHARS) throw new Error('The answer was too long. Ask for less at once.');
+  return { draftJson, count: draft.actions.length, dropped: draft.dropped };
+}
+
+async function poll() {
+  if (busy) return;
+  busy = true;
+  try {
+    state = 'ready';
+    await heartbeat();
+    const waiting = await jobs.where('status', 'in', ['queued', 'processing']).get();
+    for (const doc of waiting.docs) {
+      const claim = randomUUID();
+      const claimed = await db.runTransaction(async tx => {
+        const job = (await tx.get(doc.ref)).data();
+        if (!job || job.archived || !['queued', 'processing'].includes(job.status)) return false;
+        if (job.leaseUntil && job.leaseUntil.toMillis() > Date.now()) return false;
+        tx.update(doc.ref, { status: 'processing', workerId: claim, leaseUntil: Timestamp.fromMillis(Date.now() + LEASE_MS), updatedAt: stamp() });
+        return true;
+      });
+      if (!claimed) continue;
+      state = 'busy';
+      await heartbeat();
+      try {
+        const { draftJson, count, dropped } = await propose(doc.ref, doc.id);
+        await db.runTransaction(async tx => {
+          const job = (await tx.get(doc.ref)).data();
+          if (job?.workerId === claim && job.status === 'processing' && !job.archived) {
+            tx.update(doc.ref, { status: 'review', draftJson, error: '', workerId: '', leaseUntil: null, updatedAt: stamp() });
+          }
+        });
+        console.log(`${new Date().toISOString()} job ${doc.id}: proposed ${count} change(s), dropped ${dropped}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message.slice(0, 500) : 'The request failed. Try again.';
+        await db.runTransaction(async tx => {
+          const job = (await tx.get(doc.ref)).data();
+          if (job?.workerId === claim && job.status === 'processing' && !job.archived) {
+            tx.update(doc.ref, { status: 'error', error: message, workerId: '', leaseUntil: null, updatedAt: stamp() });
+          }
+        });
+        console.error(`${new Date().toISOString()} job ${doc.id}: ${message}`);
+      }
+      state = 'ready';
+      await heartbeat();
+    }
+  } catch (error) {
+    state = 'error';
+    // Only the message: an exec error's stdout could hold a token.
+    const cause = error instanceof Error ? error.message.replace(/\s+/g, ' ').slice(0, 300) : String(error);
+    console.error(`${new Date().toISOString()} Worker cannot reach Firestore: ${cause}`);
+    await heartbeat().catch(() => {});
+  } finally {
+    busy = false;
+  }
+}
+
+await poll();
+setInterval(poll, POLL_MS);
+setInterval(() => { if (busy) void heartbeat().catch(() => {}); }, POLL_MS);

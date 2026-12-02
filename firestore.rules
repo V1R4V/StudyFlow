@@ -278,6 +278,51 @@ service cloud.firestore {
       && isOptionalTimestamp(data, 'updatedAt');
     }
 
+    // Agent jobs: the owner queues a message, the worker on their Mac (which
+    // reaches Firestore with the owner's own Google login, not through these
+    // rules) stores Claude's proposal, and the owner records what they
+    // applied. JSON fields are strings so their size can be capped here.
+    function isValidAgentJob(data) {
+      return data.keys().hasOnly([
+        'status',
+        'message',
+        'context',
+        'draftJson',
+        'resultsJson',
+        'error',
+        'workerId',
+        'leaseUntil',
+        'archived',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.status in ['queued', 'processing', 'review', 'done', 'error']
+      && isShortString(data.message, 4000)
+      && data.message.size() > 0
+      && data.context is map
+      && data.context.keys().hasOnly(['timeZone'])
+      && isShortString(data.context.timeZone, 64)
+      && isShortString(data.draftJson, 60000)
+      && isShortString(data.resultsJson, 20000)
+      && isShortString(data.error, 500)
+      && isShortString(data.workerId, 64)
+      && (data.leaseUntil == null || data.leaseUntil is timestamp)
+      && data.archived is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Only an account whose own Mac worker has checked in can queue jobs.
+    // Clients can never write agentStatus, so no one can switch this on for
+    // themselves from the app.
+    function agentIsSetUp(userId) {
+      return exists(/databases/$(database)/documents/studyflow_v1/$(userId)/agentStatus/mac);
+    }
+
+    function onlyChanges(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
     match /studyflow_v1/{userId} {
       allow read, write: if isOwner(userId);
 
@@ -335,6 +380,48 @@ service cloud.firestore {
         allow create, update: if isOwner(userId)
           && isValidReminder(request.resource.data);
         allow delete: if isOwner(userId);
+      }
+
+      match /agentJobs/{jobId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && agentIsSetUp(userId)
+          && isValidAgentJob(request.resource.data)
+          && request.resource.data.status == 'queued'
+          && request.resource.data.archived == false
+          && request.resource.data.draftJson == ''
+          && request.resource.data.resultsJson == ''
+          && request.resource.data.error == ''
+          && request.resource.data.workerId == ''
+          && request.resource.data.leaseUntil == null
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidAgentJob(request.resource.data)
+          && request.resource.data.updatedAt == request.time
+          && resource.data.archived == false
+          && (
+            // Record which proposed changes were applied or skipped.
+            (resource.data.status == 'review'
+              && request.resource.data.status in ['review', 'done']
+              && request.resource.data.archived == false
+              && onlyChanges(['status', 'resultsJson', 'updatedAt']))
+            // Send a failed request again.
+            || (resource.data.status == 'error'
+              && request.resource.data.status == 'queued'
+              && request.resource.data.error == ''
+              && request.resource.data.archived == false
+              && onlyChanges(['status', 'error', 'updatedAt']))
+            // Start a new chat: archive, touching nothing else.
+            || (request.resource.data.archived == true
+              && onlyChanges(['archived', 'updatedAt']))
+          );
+        allow delete: if false;
+      }
+
+      match /agentStatus/{statusId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
       }
     }
   }
