@@ -1,71 +1,40 @@
-/* Agent page. Colors come from the theme tokens so dark mode just works. */
-.sf-agent-chat {
+/* Agent page. Colors come from the theme tokens so light and dark both work. */
+.sf-agent-page {
+  max-width: 56rem;
+  margin: 0 auto;
+}
+
+/* Header */
+.sf-agent-header {
   display: flex;
-  flex-direction: column;
-  height: min(72vh, 760px);
-}
-.sf-agent-scroll {
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-sm);
-}
-.sf-agent-msg {
-  max-width: min(80%, 640px);
-  padding: 0.6rem 0.85rem;
-  border-radius: var(--radius-md);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: var(--font-sm);
-  line-height: 1.5;
-}
-.sf-agent-user {
-  align-self: flex-end;
-  background: var(--primary);
-  color: #fff;
-}
-.sf-agent-assistant {
-  align-self: flex-start;
-  background: var(--bg-light);
-  color: var(--text-dark);
-  border: 1px solid var(--border-color);
-}
-.sf-agent-turn {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xs);
-}
-.sf-agent-action {
-  align-self: flex-start;
-  display: flex;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--spacing-sm);
-  align-items: center;
-  max-width: min(90%, 640px);
-  font-size: var(--font-sm);
-  color: var(--text-dark);
-  padding: 0.4rem 0.4rem 0.4rem 0.75rem;
-  border: 1px dashed var(--primary);
-  border-radius: var(--radius-md);
+  flex-wrap: wrap;
+  gap: var(--spacing-sm) var(--spacing-md);
+  margin-bottom: var(--spacing-md);
 }
-.sf-agent-action-done,
-.sf-agent-action-skipped,
-.sf-agent-action-failed,
-.sf-agent-action-applying {
-  border-color: var(--border-color);
+.sf-agent-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.15rem;
+}
+.sf-agent-sub {
+  margin: 0;
   color: var(--muted-strong);
+  font-size: var(--font-sm);
 }
-.sf-agent-action-status { font-weight: 600; padding-right: 0.35rem; white-space: nowrap; }
-.sf-agent-action-done .sf-agent-action-status { color: var(--success-text); }
-.sf-agent-action-failed .sf-agent-action-status { color: var(--danger-text); }
-[data-theme="dark"] .sf-agent-action-done .sf-agent-action-status { color: var(--success); }
-[data-theme="dark"] .sf-agent-action-failed .sf-agent-action-status { color: var(--danger); }
+.sf-agent-header-side {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+}
 .sf-agent-worker {
   font-size: var(--font-xs);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   color: var(--muted-strong);
 }
 .sf-agent-worker::before {
@@ -76,29 +45,338 @@
   background: var(--text-light);
 }
 .sf-agent-worker.is-online::before { background: var(--success); }
+.sf-agent-newchat {
+  color: var(--muted-strong);
+  text-decoration: none;
+  font-size: var(--font-sm);
+  padding: 0.25rem 0.5rem;
+}
+.sf-agent-newchat:hover { color: var(--text-dark); }
+
+/* Chat surface */
+.sf-agent-chat {
+  display: flex;
+  flex-direction: column;
+  height: clamp(30rem, calc(100dvh - 12rem), 56rem);
+  overflow: hidden;
+}
+.sf-agent-scroll {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-lg);
+  padding: var(--spacing-lg);
+}
+.sf-agent-chat .card-footer {
+  background: transparent;
+  border-top: 1px solid var(--border-color);
+  padding: var(--spacing-md) var(--spacing-lg);
+}
+.sf-agent-turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+}
+
+/* Messages */
+.sf-agent-msg {
+  max-width: min(85%, 40rem);
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-lg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--text-dark);
+}
+.sf-agent-user {
+  align-self: flex-end;
+  background: var(--primary-tint-strong, rgba(63, 81, 232, 0.14));
+}
+.sf-agent-assistant {
+  background: color-mix(in srgb, var(--text-dark) 5%, transparent);
+}
+.sf-agent-reply {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-sm);
+  animation: sf-rise 0.22s ease-out both;
+}
+.sf-agent-reply .sf-orb { margin-top: 0.4rem; }
+
+/* The orb: three blurred colour blobs drifting inside a lit sphere. */
+.sf-orb {
+  --orb-a: var(--primary-light, #6d7bff);
+  --orb-b: #2dd4bf;
+  --orb-c: #e0c071;
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 50%;
+  isolation: isolate;
+  background: color-mix(in srgb, var(--primary) 55%, #000);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 6px 22px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.sf-orb i {
+  position: absolute;
+  width: 80%;
+  height: 80%;
+  border-radius: 50%;
+  filter: blur(var(--orb-blur, 8px));
+  opacity: 0.95;
+  will-change: transform;
+}
+.sf-orb i:nth-child(1) { background: var(--orb-a); top: -10%; left: -8%; animation: sf-orb-a 9s ease-in-out infinite alternate; }
+.sf-orb i:nth-child(2) { background: var(--orb-b); bottom: -14%; right: -10%; animation: sf-orb-b 11s ease-in-out infinite alternate; }
+.sf-orb i:nth-child(3) { background: var(--orb-c); width: 55%; height: 55%; top: 34%; left: 30%; opacity: 0.7; animation: sf-orb-c 13s ease-in-out infinite alternate; }
+/* A soft highlight so it reads as a sphere, not a flat gradient. */
+.sf-orb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 46%);
+  pointer-events: none;
+}
+.sf-orb-sm { width: 1.5rem; height: 1.5rem; --orb-blur: 3px; }
+.sf-orb-lg { width: 5.5rem; height: 5.5rem; --orb-blur: 12px; margin-bottom: var(--spacing-sm); }
+/* While Claude works, a ring breathes outward from the orb. */
+.sf-orb.is-active::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--orb-a);
+  animation: sf-orb-pulse 1.8s ease-out infinite;
+  z-index: -1;
+}
+@keyframes sf-orb-a { to { transform: translate(38%, 34%) scale(1.15); } }
+@keyframes sf-orb-b { to { transform: translate(-36%, -38%) scale(0.9); } }
+@keyframes sf-orb-c { to { transform: translate(-30%, 26%) scale(1.3); } }
+@keyframes sf-orb-pulse { from { transform: scale(1); opacity: 0.55; } to { transform: scale(1.7); opacity: 0; } }
+@keyframes sf-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.sf-agent-note {
+  font-size: var(--font-xs);
+  color: var(--muted-strong);
+}
+
+/* Waiting */
 .sf-agent-thinking {
   font-size: var(--font-sm);
-  color: var(--text-light);
+  color: var(--muted-strong);
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
 }
-.sf-agent-empty {
-  color: var(--text-light);
+.sf-agent-elapsed {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sf-agent-thinking.is-offline {
+  color: var(--danger-text);
+  align-items: flex-start;
+}
+[data-theme="dark"] .sf-agent-thinking.is-offline { color: var(--danger); }
+
+/* Proposed changes */
+.sf-agent-changes {
+  align-self: stretch;
+  max-width: 40rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--text-dark) 3%, transparent);
+  overflow: hidden;
+}
+.sf-agent-changes-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--spacing-md);
+  padding: 0.7rem 1rem;
   font-size: var(--font-sm);
+  font-weight: 650;
+  color: var(--text-dark);
+}
+.sf-agent-count {
+  font-size: var(--font-xs);
+  font-weight: 500;
+  color: var(--muted-strong);
+}
+.sf-agent-group-title {
+  margin: 0;
+  padding: 0.5rem 1rem 0.25rem;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--muted-strong);
+}
+.sf-agent-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sf-agent-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--border-color);
+}
+.sf-agent-row-text {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  min-width: 0;
+}
+.sf-agent-row-title {
+  font-size: 0.9375rem;
+  font-weight: 550;
+  color: var(--text-dark);
+  overflow-wrap: anywhere;
+}
+.sf-agent-row-detail {
+  font-size: var(--font-xs);
+  color: var(--muted-strong);
+}
+.sf-agent-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  flex-shrink: 0;
+}
+.sf-agent-skip {
+  color: var(--muted-strong);
+  text-decoration: none;
+}
+.sf-agent-skip:hover { color: var(--text-dark); }
+.sf-agent-row-status {
+  font-size: var(--font-xs);
+  font-weight: 600;
+  color: var(--muted-strong);
+  white-space: nowrap;
+}
+.sf-agent-row.is-done .sf-agent-row-status { color: var(--success-text); }
+.sf-agent-row.is-failed .sf-agent-row-status { color: var(--danger-text); }
+[data-theme="dark"] .sf-agent-row.is-done .sf-agent-row-status { color: var(--success); }
+[data-theme="dark"] .sf-agent-row.is-failed .sf-agent-row-status { color: var(--danger); }
+.sf-agent-row.is-skipped .sf-agent-row-title,
+.sf-agent-row.is-skipped .sf-agent-row-detail { opacity: 0.6; }
+.sf-agent-changes-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--spacing-sm);
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--border-color);
+}
+
+/* Empty state */
+.sf-agent-empty {
+  margin: auto;
+  width: 100%;
+  max-width: 34rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--spacing-sm);
+}
+.sf-agent-suggestions { width: 100%; }
+.sf-agent-empty-title {
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.sf-agent-empty-sub {
+  margin: 0 0 var(--spacing-sm);
+  color: var(--muted-strong);
+  font-size: var(--font-sm);
+}
+.sf-agent-suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--spacing-sm);
 }
 .sf-agent-suggestion {
-  background: transparent;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-full);
-  color: var(--text-dark);
-  padding: 0.35rem 0.85rem;
-  font-size: var(--font-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
   text-align: left;
+  padding: 0.8rem 1rem;
+  background: transparent;
+  color: var(--text-dark);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  transition: border-color 0.15s, background-color 0.15s;
 }
-.sf-agent-suggestion:hover { border-color: var(--primary); }
-.sf-agent-chat textarea { resize: none; }
+.sf-agent-suggestion:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--row-hover, transparent);
+}
+.sf-agent-suggestion:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sf-agent-suggestion:disabled { opacity: 0.55; }
+.sf-agent-suggestion-title { font-size: 0.9375rem; font-weight: 600; }
+.sf-agent-suggestion-hint { font-size: var(--font-xs); color: var(--muted-strong); }
+
+/* Composer */
+.sf-agent-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacing-sm);
+}
+.sf-agent-chat textarea {
+  resize: none;
+  border-radius: var(--radius-xl);
+  padding: 0.6rem 1rem;
+  line-height: 1.5;
+}
+.sf-agent-send {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  color: var(--bg-white);
+  transition: opacity 0.15s;
+}
+.sf-agent-send:hover:not(:disabled) { background: var(--primary-dark); }
+.sf-agent-send:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sf-agent-send:disabled { opacity: 0.4; }
+.sf-agent-hint {
+  margin: var(--spacing-xs) 0 0;
+  font-size: var(--font-xs);
+  color: var(--muted-strong);
+}
+
+@media (max-width: 575.98px) {
+  .sf-agent-suggestions { grid-template-columns: 1fr; }
+  .sf-agent-scroll { padding: var(--spacing-md); }
+  .sf-agent-msg { max-width: 92%; }
+  /* Touch targets: 44px. */
+  .sf-agent-row-actions .btn,
+  .sf-agent-changes-foot .btn { min-height: 2.75rem; }
+  .sf-agent-send { width: 2.75rem; height: 2.75rem; }
+  .sf-agent-row { flex-wrap: wrap; }
+}
+
+/* Feedback lands on the press, not the release. */
+.sf-agent-suggestion:active:not(:disabled),
+.sf-agent-send:active:not(:disabled) { transform: scale(0.97); transition-duration: 0.1s; }
+.sf-agent-changes { animation: sf-rise 0.22s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-agent-suggestion,
+  .sf-agent-send { transition: none; }
+  .sf-agent-suggestion:active:not(:disabled),
+  .sf-agent-send:active:not(:disabled) { transform: none; }
+  .sf-orb i,
+  .sf-orb.is-active::before { animation: none; }
+  .sf-agent-reply,
+  .sf-agent-changes { animation: none; }
+}
