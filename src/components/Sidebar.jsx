@@ -4,6 +4,7 @@ import { useAuthContext } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useReminders } from '../context/RemindersContext';
 import { badgeCount } from '../utils/reminders';
+import { useAgentAccess } from '../hooks/useAgentAccess';
 
 const IconDashboard = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -54,6 +55,13 @@ const IconCommand = () => (
   </svg>
 );
 
+const IconAgent = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6L10 2.5z" />
+    <path d="M15.5 13.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" />
+  </svg>
+);
+
 const IconBrand = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden="true">
     <path d="M12 1.5l2.6 8.4L23 12l-8.4 2.1L12 23l-2.1-8.9L1 12l8.9-2.1L12 1.5z" />
@@ -101,8 +109,9 @@ const NAV_ITEMS = {
   sessions:   { key: 'sessions',   to: '/app/sessions',   label: 'Sessions',       icon: <IconSessions /> },
   statistics: { key: 'statistics', to: '/app/statistics', label: 'Statistics',     icon: <IconStatistics /> },
   reminders:  { key: 'reminders',  to: '/app/reminders',  label: 'Reminders',      icon: <IconReminders /> },
+  agent:      { key: 'agent',      to: '/app/agent',      label: 'Agent',          icon: <IconAgent /> },
 };
-const DEFAULT_ORDER = ['dashboard', 'command', 'subjects', 'sessions', 'statistics', 'reminders'];
+const DEFAULT_ORDER = ['dashboard', 'command', 'subjects', 'sessions', 'statistics', 'reminders', 'agent'];
 const NAV_ORDER_KEY = 'sf-nav-order';
 
 function readNavOrder() {
@@ -123,6 +132,8 @@ export default function Sidebar() {
   const { theme, toggleTheme } = useTheme();
   const { reminders, now } = useReminders();
   const dueCount = badgeCount(reminders, now);
+  // The Agent item shows only for accounts the server has the agent on for.
+  const { enabled: agentEnabled } = useAgentAccess();
   const navigate = useNavigate();
 
   async function handleSignOut() {
@@ -189,6 +200,7 @@ export default function Sidebar() {
         {order.map(key => {
           const item = NAV_ITEMS[key];
           if (!item) return null;
+          if (key === 'agent' && !agentEnabled) return null;
           const isDragging = draggingKey === key;
           const isDragOver = dragOverKey === key && draggingKey !== key;
           return (
