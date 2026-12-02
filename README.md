@@ -78,31 +78,53 @@ Guest mode stores data in your browser. Sign in with Google or email and passwor
 
 ## Agent (beta)
 
-The **Agent** page lets a signed-in student ask Claude to plan their week, set goals, log study they already did and add reminders. It is off for everyone except accounts you allow.
+The **Agent** page lets you ask Claude to plan your week, set goals, log study you already did and add reminders. Claude runs on your own Mac with your own Claude login (Claude Code), so there is no API key and nothing to configure on Vercel. The page only appears for the account the Mac worker serves.
+
+**How it works**
+
+1. The Agent page saves your message as a job in `studyflow_v1/{uid}/agentJobs`.
+2. A small worker on your Mac (`worker/`) picks it up, reads a snapshot of your subjects, plans, recent sessions and open reminders, and runs Claude Code headless.
+3. Claude answers with a reply and a list of proposed changes. The worker checks every change and stores the proposal on the job.
+4. The page shows each change with **Apply** and **Skip**. A change runs only when you apply it, in your browser, through the same code the rest of the app uses.
 
 **How it is kept safe**
 
-- `/api/agent` verifies the caller's Firebase ID token (signature, issuer, audience, expiry) on every request. Who the caller is comes only from that token, never from the request body.
-- Access is a feature flag in server env vars, not code. Anonymous accounts never get it, and an email only matches when Firebase says it is verified.
-- The server sends Claude a fixed system prompt and a fixed list of tools. The browser can't change the model, prompt or tools, and request size and conversation length are capped.
-- Tools run in the browser through the same functions the app's own pages use, under the student's own Firebase session, so `firestore.rules` still decides every read and write. No tool takes a user id or a path, and every subject id must belong to the signed-in student.
-- There are no delete tools. Changes need the student's approval by default, and each message allows at most 12 changes and 10 steps (the server re-checks both).
-- Requests are rate limited per user (20 a minute, 400 a day). The server logs which tools ran for which uid, never message text.
+- The worker only reads and writes `studyflow_v1/{STUDYFLOW_OWNER_UID}`, and it writes only the job and its status. It never writes subjects, sessions, plans or reminders.
+- Claude Code runs with no tools, no MCP servers, no plugins, hooks, skills or settings files, no saved session and an empty temporary folder. The prompt goes in on stdin and the answer must match a fixed schema. `ANTHROPIC_API_KEY` is never passed to it.
+- Proposed changes come from a fixed list of five (create a subject, set a goal, set planned hours, log past study, add a reminder). There is nothing to delete. Each change is checked by the worker and again by the browser: known fields only, values in range, subjects must be yours, no study logged in the future, at most 12 per message.
+- Every change is applied under your own Firebase session, so `firestore.rules` still decide each write, and each one is claimed in a transaction so it can't run twice.
+- `firestore.rules` let only you read or queue your jobs, and only once your worker has checked in (the app can't create that status itself). The app can't write Claude's answer, re-open a finished job or delete jobs.
 
-**Configure it** (Vercel project settings, server-side only, never `VITE_`):
+**Set it up on your Mac**
 
-| Variable | Purpose |
-| --- | --- |
-| `ANTHROPIC_API_KEY` | Claude API key. Required. |
-| `AGENT_ACCESS` | `allowlist` (default), `all` for every signed-in account, or `off`. |
-| `AGENT_ALLOWED_UIDS` | Comma-separated Firebase uids allowed when `AGENT_ACCESS=allowlist`. |
-| `AGENT_ALLOWED_EMAILS` | Comma-separated verified emails allowed when `AGENT_ACCESS=allowlist`. |
-| `FIREBASE_PROJECT_ID` | Optional; defaults to `VITE_FIREBASE_PROJECT_ID`. |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Optional; shares rate limits across serverless instances. Recommended before `AGENT_ACCESS=all`. |
-| `AGENT_ALLOWED_ORIGINS` | Optional; extra origins (comma-separated) allowed to call the API, such as a custom domain. |
-| `AGENT_MODEL` | Optional model override. |
+1. Install Node.js 22+, Claude Code and the Google Cloud CLI. Run `claude update`, then `claude` once and sign in with your Claude account. Run `gcloud auth login` with the Google account that owns the Firebase project.
+2. Clone this repo on the Mac, then install the worker's packages:
 
-To run the API locally, use `vercel dev` instead of `npm run dev` with the same variables in `.env`.
+   ```bash
+   cd StudyFlow/worker
+   npm install
+   ```
+
+3. Deploy the Firestore rules from this branch: `firebase deploy --only firestore:rules`.
+4. Try the worker in a terminal (your uid is under Firebase console > Authentication > Users):
+
+   ```bash
+   STUDYFLOW_OWNER_UID=your-firebase-uid \
+   STUDYFLOW_GOOGLE_ACCOUNT=you@example.com \
+   STUDYFLOW_PROJECT_ID=your-firebase-project-id \
+   node index.mjs
+   ```
+
+   The Agent item appears in the sidebar within a minute. Stop it with Ctrl+C.
+5. Keep it running in the background: copy `worker/com.studyflow.agent-worker.plist` to `~/Library/LaunchAgents/`, replace every `REPLACE_` value (`which node claude gcloud` shows the folders for `PATH`), then:
+
+   ```bash
+   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.studyflow.agent-worker.plist
+   ```
+
+   Logs go to `~/Library/Logs/studyflow-agent-worker.log`. To stop it: `launchctl bootout gui/$(id -u)/com.studyflow.agent-worker`.
+
+Optional worker variables: `STUDYFLOW_CLAUDE_MODEL` (a model alias such as `sonnet`) and `STUDYFLOW_CLAUDE_BIN` (full path to `claude`). Requests run on your Claude plan's usage. If your Mac is asleep, messages wait, and anything older than 6 hours is turned down so it isn't planned against a stale date.
 
 ## Technology
 

@@ -1,26 +1,25 @@
-// Tool definitions for the StudyFlow agent, shared by the server (which sends
-// them to Claude) and the browser (which validates every call before running
-// it). Keep this file dependency-free so both sides can import it.
+// Tool definitions for the StudyFlow agent, shared by the Mac worker (which
+// asks Claude to propose changes in this shape) and the browser (which
+// validates every change again before it runs). Keep this file
+// dependency-free so both sides can import it.
 //
 // Security model, in one paragraph: the agent can only do what the signed-in
-// user could already do by clicking around the app. Tools run in the browser
-// through the same StudyData/Reminders code paths the UI uses, under the
-// user's own Firebase session, so Firestore rules still decide every read and
-// write. No tool takes a user id, a collection name, a path or a query; the
-// executor fills those in from the signed-in session. There are no delete
-// tools, and write tools are capped per turn and (by default) need the user
-// to approve them on the Agent page.
+// user could already do by clicking around the app. Claude never writes
+// anything. The worker on the owner's Mac only stores a proposal; each change
+// runs in the browser, after the owner approves it, through the same
+// StudyData/Reminders code paths the UI uses, under the owner's own Firebase
+// session, so Firestore rules still decide every write. No tool takes a user
+// id, a collection name, a path or a query, and there are no delete tools.
 
 export const AGENT_LIMITS = Object.freeze({
-  // Request shape (server enforced).
-  MAX_BODY_BYTES: 200_000,
-  MAX_MESSAGES: 80,
+  // Request shape (Firestore rules and the worker enforce these).
   MAX_USER_TEXT_CHARS: 4_000,
+  MAX_REPLY_CHARS: 4_000,
+  MAX_DRAFT_CHARS: 60_000,
+  MAX_RESULTS_CHARS: 20_000,
   MAX_TOOL_RESULT_CHARS: 24_000,
-  MAX_BLOCKS_PER_MESSAGE: 40,
-  // Behaviour (browser enforced, server re-checks where it can).
+  // Behaviour (the worker drops extra changes, the browser re-checks).
   MAX_WRITES_PER_TURN: 12,
-  MAX_STEPS_PER_TURN: 10,
   MAX_LIST_ITEMS: 200,
   // Field limits mirror firestore.rules / firebaseService.js.
   SUBJECT_NAME_MAX: 60,
@@ -160,8 +159,18 @@ function claudeField(spec) {
   else if (pattern === COLOR_PATTERN) notes.push('Format #RRGGBB.');
   else if (pattern === ID_PATTERN) notes.push('An id returned by list_subjects.');
   if (minimum != null || maximum != null) notes.push(`Between ${minimum ?? '-'} and ${maximum ?? '-'}.`);
+  if (minLength) notes.push('Must not be empty.');
   if (maxLength != null) notes.push(`At most ${maxLength} characters.`);
   return notes.length ? { ...rest, description: notes.join(' ') } : rest;
+}
+
+function claudeInputSchema(input_schema) {
+  return {
+    ...input_schema,
+    properties: Object.fromEntries(
+      Object.entries(input_schema.properties).map(([key, spec]) => [key, claudeField(spec)])
+    ),
+  };
 }
 
 // The shape Claude receives: no `kind`, strict schemas.
@@ -170,13 +179,39 @@ export function toolsForClaude() {
     name,
     description,
     strict: true,
-    input_schema: {
-      ...input_schema,
-      properties: Object.fromEntries(
-        Object.entries(input_schema.properties).map(([key, spec]) => [key, claudeField(spec)])
-      ),
-    },
+    input_schema: claudeInputSchema(input_schema),
   }));
+}
+
+// JSON schema for the worker's answer from Claude: a reply plus the changes
+// it proposes. Only write tools appear, because the worker already gave
+// Claude the data that read tools would fetch. Numeric and length limits are
+// words here; hardenProposal enforces them before anything is stored.
+export function proposalSchema() {
+  const writes = AGENT_TOOLS.filter(tool => tool.kind === 'write');
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: ['reply', 'actions'],
+    properties: {
+      reply: { type: 'string', description: `Short answer to the user in plain sentences, at most ${L.MAX_REPLY_CHARS} characters.` },
+      actions: {
+        type: 'array',
+        description: `Changes to propose, at most ${L.MAX_WRITES_PER_TURN}. The user approves each one before it is saved. Empty when nothing should change.`,
+        items: {
+          anyOf: writes.map(tool => ({
+            type: 'object',
+            additionalProperties: false,
+            required: ['tool', 'input'],
+            properties: {
+              tool: { type: 'string', enum: [tool.name], description: tool.description },
+              input: claudeInputSchema(tool.input_schema),
+            },
+          })),
+        },
+      },
+    },
+  };
 }
 
 function isPlainObject(value) {
