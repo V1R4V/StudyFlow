@@ -79,8 +79,9 @@ async function propose(ref, jobId) {
   return { draftJson, count: draft.actions.length, dropped: draft.dropped };
 }
 
+let again = false;
 async function poll() {
-  if (busy) return;
+  if (busy) { again = true; return; }
   busy = true;
   try {
     state = 'ready';
@@ -128,9 +129,16 @@ async function poll() {
     await heartbeat().catch(() => {});
   } finally {
     busy = false;
+    if (again) { again = false; void poll(); }
   }
 }
 
 await poll();
 setInterval(poll, POLL_MS);
+// A new request starts at once instead of waiting for the next poll. The
+// interval stays as the fallback (lapsed leases, a dropped listener).
+jobs.where('status', 'in', ['queued', 'processing']).onSnapshot(
+  () => void poll(),
+  error => console.error(`${new Date().toISOString()} Listener error: ${String(error?.message ?? error).replace(/\s+/g, ' ').slice(0, 200)}`),
+);
 setInterval(() => { if (busy) void heartbeat().catch(() => {}); }, POLL_MS);

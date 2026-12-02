@@ -15,12 +15,162 @@ import { localDateString } from '../utils/sessions';
 import '../styles/agent.css';
 
 const SUGGESTIONS = [
-  'Plan my week: spread my weekly goals across the days I have left.',
-  'How much did I study this week compared with my plan?',
-  'I studied 45 minutes of math today. Log it.',
+  { title: 'Plan my day', hint: 'Hours per subject for today', text: 'Plan my day.' },
+  { title: 'Plan my week', hint: 'Spread work up to your deadlines', text: 'Plan my week.' },
+  { title: 'Add to my to-do list', hint: 'Tasks with due dates', text: 'Add my tasks to my to-do list.' },
+  { title: 'Set deadline reminders', hint: 'Exams and assignments', text: 'Set reminders for my deadlines.' },
 ];
 
 const STATUS_LABEL = { done: 'Done', skipped: 'Skipped', failed: 'Failed', applying: 'Interrupted' };
+
+// Proposed changes are shown in these groups, in this order.
+const GROUPS = [
+  ['plan', 'Study plan'],
+  ['reminder', 'Reminders'],
+  ['goal', 'Subjects and goals'],
+  ['log', 'Logged study'],
+];
+const GROUP_OF = {
+  set_plan_hours: 'plan',
+  create_reminder: 'reminder',
+  set_subject_goal: 'goal',
+  create_subject: 'goal',
+  log_study_session: 'log',
+};
+
+// Noon avoids a date slipping a day when the browser's zone differs from the stored one.
+const dayLabel = ymd => new Date(`${ymd}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const timeLabel = hhmm => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+};
+
+// One change as a short title and a quieter detail line.
+function present(action, subjectName) {
+  const i = action.input || {};
+  const subject = subjectName(i.subject_id);
+  switch (action.tool) {
+    case 'set_plan_hours':
+      return { title: i.hours > 0 ? `${subject}: ${i.hours}h` : `Clear ${subject} plan`, detail: dayLabel(i.date) };
+    case 'create_reminder':
+      return {
+        title: i.title,
+        detail: [i.due_date && dayLabel(i.due_date), i.due_time && timeLabel(i.due_time),
+          i.priority && i.priority !== 'none' && `${i.priority} priority`, i.subject_id && subject].filter(Boolean).join(' · '),
+      };
+    case 'set_subject_goal':
+      return { title: `${subject}: ${i.weekly_goal_hours}h a week`, detail: i.daily_goal_hours != null ? `${i.daily_goal_hours}h a day` : '' };
+    case 'create_subject':
+      return { title: `New subject: ${i.name}`, detail: i.weekly_goal_hours != null ? `${i.weekly_goal_hours}h a week` : '' };
+    case 'log_study_session':
+      return { title: `${subject}: ${i.minutes} min`, detail: dayLabel(i.date) };
+    default:
+      return { title: describeAction(action, subjectName), detail: '' };
+  }
+}
+
+// The changes Claude proposed for one request, grouped by kind. Each row can be
+// applied or skipped on its own; with several open, "Apply all" does the rest.
+function Changes({ job, actions, results, working, anyWorking, subjectName, onApply, onSkip, onApplyAll, onSkipAll }) {
+  const reviewing = job.status === 'review';
+  const open = reviewing ? actions.filter(a => !results[a.id]) : [];
+  return (
+    <section className="sf-agent-changes" aria-label="Proposed changes">
+      <header className="sf-agent-changes-head">
+        <span>Proposed changes</span>
+        <span className="sf-agent-count">{open.length ? `${open.length} of ${actions.length} waiting` : `${actions.length} reviewed`}</span>
+      </header>
+      {GROUPS.map(([group, label]) => {
+        const rows = actions.filter(a => GROUP_OF[a.tool] === group);
+        if (!rows.length) return null;
+        return (
+          <div key={group} className="sf-agent-group">
+            <h3 className="sf-agent-group-title">{label}</h3>
+            <ul className="sf-agent-rows">
+              {rows.map(action => {
+                const outcome = results[action.id];
+                const busy = !!working[`${job.id}:${action.id}`];
+                const state = busy ? 'applying' : outcome?.status || 'pending';
+                const { title, detail } = present(action, subjectName);
+                return (
+                  <li key={action.id} className={`sf-agent-row is-${state}`}>
+                    <div className="sf-agent-row-text">
+                      <span className="sf-agent-row-title">{title}</span>
+                      {detail && <span className="sf-agent-row-detail">{detail}</span>}
+                      {outcome?.error && <span className="sf-agent-row-detail">{outcome.error}</span>}
+                    </div>
+                    {busy ? <Spinner animation="border" size="sm" />
+                      : outcome ? <span className="sf-agent-row-status">{STATUS_LABEL[outcome.status]}</span>
+                        : reviewing && (
+                          <span className="sf-agent-row-actions">
+                            <Button size="sm" variant="link" className="sf-agent-skip" disabled={anyWorking} onClick={() => onSkip(action)}>Skip</Button>
+                            <Button size="sm" disabled={anyWorking} onClick={() => onApply(action)}>Apply</Button>
+                          </span>
+                        )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+      {open.length > 1 && (
+        <footer className="sf-agent-changes-foot">
+          <Button size="sm" variant="link" className="sf-agent-skip" disabled={anyWorking} onClick={onSkipAll}>Skip all</Button>
+          <Button size="sm" disabled={anyWorking} onClick={onApplyAll}>Apply all {open.length}</Button>
+        </footer>
+      )}
+    </section>
+  );
+}
+
+// The agent's mark: a soft orb of three drifting colour blobs. Decorative only.
+// active adds an outward pulse while Claude is working.
+function Orb({ size = 'sm', active = false }) {
+  return (
+    <span className={`sf-orb sf-orb-${size}${active ? ' is-active' : ''}`} aria-hidden="true">
+      <i /><i /><i />
+    </span>
+  );
+}
+
+// The worker gives up on Claude after 3 minutes, so a long wait is worth saying out loud.
+const SLOW_AFTER_S = 90;
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+// What the student sees while a request is queued or being worked on: which
+// stage it is in, how long it has been, and a plain note when the Mac is off.
+function WaitNotice({ job, online }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  // createdAt is null for a moment after sending, until the server stamps it.
+  const started = typeof job.createdAt?.toMillis === 'function' ? job.createdAt.toMillis() : now;
+  const seconds = Math.max(0, Math.floor((now - started) / 1000));
+
+  if (job.status === 'queued' && !online) {
+    return (
+      <div className="sf-agent-thinking is-offline" role="status">
+        Your Mac worker is offline, so nothing will happen yet. Start it and this request runs by itself.
+        <span className="sf-agent-elapsed">{clock(seconds)}</span>
+      </div>
+    );
+  }
+  const working = job.status === 'processing';
+  return (
+    <div className="sf-agent-thinking" role="status" aria-live="polite">
+      <Orb active />
+      <span>
+        {working ? 'Claude is working on it…' : 'Sent to your Mac…'}
+        {working && seconds >= SLOW_AFTER_S && ' This is taking longer than usual. It stops by itself after 3 minutes and you can try again.'}
+        {working && seconds < SLOW_AFTER_S && ' Usually under a minute.'}
+      </span>
+      <span className="sf-agent-elapsed">{clock(seconds)}</span>
+    </div>
+  );
+}
 
 function errorOf(result) {
   try { return JSON.parse(result.content)?.error || 'That change could not be saved.'; } catch { return 'That change could not be saved.'; }
@@ -73,7 +223,10 @@ function AgentChat({ user }) {
   }, [uid, status.enabled]);
 
   const ordered = useMemo(() => [...jobs].reverse(), [jobs]);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [ordered]);
+  useEffect(() => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    endRef.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'end' });
+  }, [ordered]);
 
   const subjectIds = useMemo(() => study.subjects.map(s => String(s.firestoreId ?? s.id)), [study.subjects]);
   const subjectName = useCallback(id => {
@@ -157,29 +310,34 @@ function AgentChat({ user }) {
 
   return (
     <Container fluid className="py-4 sf-agent-page">
-      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+      <header className="sf-agent-header">
         <div>
-          <h1 className="h3 mb-1">Agent</h1>
-          <p className="text-muted mb-0 small">
-            Plans your week, sets goals, logs study time and adds reminders. Nothing changes until you apply it, and it can't delete anything.
-          </p>
+          <h1 className="sf-agent-title">Agent</h1>
+          <p className="sf-agent-sub">Plans your day and week, adds to-dos and reminders. Nothing changes until you apply it.</p>
         </div>
-        <div className="d-flex align-items-center gap-3">
+        <div className="sf-agent-header-side">
           <span className={`sf-agent-worker ${status.online ? 'is-online' : 'is-offline'}`}>
-            {status.online ? (status.busy ? 'Mac worker busy' : 'Mac worker online') : 'Mac worker offline'}
+            {status.online ? (status.busy ? 'Mac busy' : 'Mac online') : 'Mac offline'}
           </span>
-          <Button variant="outline-secondary" size="sm" onClick={newChat} disabled={!jobs.length || waiting || anyWorking}>New chat</Button>
+          <Button variant="link" size="sm" className="sf-agent-newchat" onClick={newChat} disabled={!jobs.length || waiting || anyWorking}>New chat</Button>
         </div>
-      </div>
+      </header>
 
       <Card className="sf-agent-chat">
-        <Card.Body className="sf-agent-scroll">
+        <Card.Body className="sf-agent-scroll" role="log" aria-label="Conversation with the agent">
           {ordered.length === 0 && (
             <div className="sf-agent-empty">
-              <p className="mb-2">Try one of these:</p>
-              {SUGGESTIONS.map(s => (
-                <button key={s} type="button" className="sf-agent-suggestion" onClick={() => send(s)} disabled={sending || waiting}>{s}</button>
-              ))}
+              <Orb size="lg" />
+              <h2 className="sf-agent-empty-title">What should we get done?</h2>
+              <p className="sf-agent-empty-sub">I'll ask what's due first, then plan around it.</p>
+              <div className="sf-agent-suggestions">
+                {SUGGESTIONS.map(s => (
+                  <button key={s.title} type="button" className="sf-agent-suggestion" onClick={() => send(s.text)} disabled={sending || waiting}>
+                    <span className="sf-agent-suggestion-title">{s.title}</span>
+                    <span className="sf-agent-suggestion-hint">{s.hint}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -188,17 +346,11 @@ function AgentChat({ user }) {
             const results = parseResults(job.resultsJson);
             const actions = draft?.actions ?? [];
             const allIds = actions.map(a => a.id);
-            const open = job.status === 'review' ? actions.filter(a => !results[a.id]) : [];
             return (
               <div key={job.id} className="sf-agent-turn">
                 <div className="sf-agent-msg sf-agent-user">{job.message}</div>
 
-                {job.status === 'queued' && (
-                  <div className="sf-agent-thinking">
-                    <Spinner animation="grow" size="sm" /> {status.online ? 'Sent to your Mac…' : 'Waiting for your Mac to come online…'}
-                  </div>
-                )}
-                {job.status === 'processing' && <div className="sf-agent-thinking"><Spinner animation="grow" size="sm" /> Thinking…</div>}
+                {(job.status === 'queued' || job.status === 'processing') && <WaitNotice job={job} online={status.online} />}
                 {job.status === 'error' && (
                   <Alert variant="warning" className="py-2 mb-0 d-flex justify-content-between align-items-center gap-2">
                     <span>{job.error || 'The request failed.'}</span>
@@ -209,36 +361,19 @@ function AgentChat({ user }) {
 
                 {(job.status === 'review' || job.status === 'done') && draft && (
                   <>
-                    {draft.reply && <div className="sf-agent-msg sf-agent-assistant">{draft.reply}</div>}
-                    {actions.map(action => {
-                      const outcome = results[action.id];
-                      const busy = !!working[`${job.id}:${action.id}`];
-                      const state = busy ? 'applying' : outcome?.status || 'pending';
-                      return (
-                        <div key={action.id} className={`sf-agent-action sf-agent-action-${state}`}>
-                          <span>
-                            {describeAction(action, subjectName)}
-                            {outcome?.error && <span className="d-block small text-muted">{outcome.error}</span>}
-                          </span>
-                          {busy ? <Spinner animation="border" size="sm" />
-                            : outcome ? <span className="sf-agent-action-status">{STATUS_LABEL[outcome.status]}</span>
-                              : job.status === 'review' && (
-                                <span className="d-flex gap-1">
-                                  <Button size="sm" onClick={() => apply(job, action, allIds)} disabled={anyWorking}>Apply</Button>
-                                  <Button size="sm" variant="outline-secondary" onClick={() => skip(job, action, allIds)} disabled={anyWorking}>Skip</Button>
-                                </span>
-                              )}
-                        </div>
-                      );
-                    })}
-                    {open.length > 1 && (
-                      <div className="d-flex gap-2 mt-1">
-                        <Button size="sm" onClick={() => applyAll(job, actions, results)} disabled={anyWorking}>Apply all {open.length}</Button>
-                        <Button size="sm" variant="outline-secondary" onClick={() => skipAll(job, actions, results)} disabled={anyWorking}>Skip all</Button>
+                    {draft.reply && (
+                      <div className="sf-agent-reply">
+                        <Orb />
+                        <div className="sf-agent-msg sf-agent-assistant">{draft.reply}</div>
                       </div>
                     )}
+                    {actions.length > 0 && (
+                      <Changes job={job} actions={actions} results={results} working={working} anyWorking={anyWorking} subjectName={subjectName}
+                        onApply={action => apply(job, action, allIds)} onSkip={action => skip(job, action, allIds)}
+                        onApplyAll={() => applyAll(job, actions, results)} onSkipAll={() => skipAll(job, actions, results)} />
+                    )}
                     {draft.dropped > 0 && (
-                      <div className="small text-muted mt-1">
+                      <div className="sf-agent-note">
                         {draft.dropped === 1 ? '1 suggested change was left out because the app couldn\'t accept it.' : `${draft.dropped} suggested changes were left out because the app couldn't accept them.`}
                       </div>
                     )}
@@ -252,14 +387,19 @@ function AgentChat({ user }) {
 
         <Card.Footer>
           {error && <Alert variant="warning" className="py-2 mb-2" dismissible onClose={() => setError(null)}>{error}</Alert>}
-          <Form onSubmit={e => { e.preventDefault(); send(input); }} className="d-flex gap-2">
-            <Form.Control as="textarea" rows={1} value={input} maxLength={AGENT_LIMITS.MAX_USER_TEXT_CHARS}
-              placeholder={waiting ? 'Waiting for the answer…' : 'Ask about your plan, goals or study time'}
+          <Form onSubmit={e => { e.preventDefault(); send(input); }} className="sf-agent-composer">
+            <Form.Control as="textarea" rows={Math.min(5, input.split('\n').length)} value={input} maxLength={AGENT_LIMITS.MAX_USER_TEXT_CHARS}
+              placeholder={waiting ? 'Waiting for the answer…' : 'Plan my day, add a task, set a reminder…'}
               onChange={e => setInput(e.target.value)} disabled={sending || waiting}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }}
               aria-label="Message the agent" />
-            <Button type="submit" disabled={sending || waiting || !input.trim()}>Send</Button>
+            <button type="submit" className="sf-agent-send" aria-label="Send message" disabled={sending || waiting || !input.trim()}>
+              <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M10 16V4M5 9l5-5 5 5" />
+              </svg>
+            </button>
           </Form>
+          <p className="sf-agent-hint">Enter to send. Shift+Enter for a new line.</p>
         </Card.Footer>
       </Card>
     </Container>
