@@ -7,6 +7,7 @@ import {
 import { db } from '../services/firebase';
 import { AGENT_LIMITS } from './toolSchemas';
 import { parseResults } from './proposal';
+import { requestedModel } from './model';
 
 // The newest requests across all chats. Chats are built from these, so this is
 // also how far back the history list reaches.
@@ -31,10 +32,15 @@ export function watchAgentJobs(uid, onChange, onError) {
     err => onError?.(err));
 }
 
-export async function queueAgentJob(uid, { message, timeZone, chatId }) {
+// model: the alias picked on the page ('' or left out = the worker's default).
+// Until the worker answers, a job's model field holds that pick; the worker
+// then replaces it with the id of the model that answered.
+export async function queueAgentJob(uid, { message, timeZone, chatId, model }) {
   const now = serverTimestamp();
+  const picked = requestedModel(model);
   const ref = await addDoc(jobsRef(uid), {
     chatId,
+    ...(picked ? { model: picked } : {}),
     status: 'queued',
     message: message.slice(0, AGENT_LIMITS.MAX_USER_TEXT_CHARS),
     context: { timeZone: String(timeZone || 'UTC').slice(0, 64) },

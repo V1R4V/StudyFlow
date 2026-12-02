@@ -6,8 +6,13 @@
 <dict>
   <key>Label</key>
   <string>com.studyflow.agent-worker</string>
+  <!-- caffeinate -i keeps the Mac from idle-sleeping while the worker runs, so
+       the Agent stays online when you step away. It can't stop sleep when a
+       MacBook lid is closed on battery. -->
   <key>ProgramArguments</key>
   <array>
+    <string>/usr/bin/caffeinate</string>
+    <string>-i</string>
     <string>REPLACE_NODE_PATH</string>
     <string>REPLACE_REPO_PATH/worker/index.mjs</string>
   </array>

@@ -32,3 +32,13 @@ export function checkOwnerUid(uid) {
   }
   return uid;
 }
+
+// A short, fixed description of why the worker can't do its job, for the
+// status the Agent page shows. Never the raw error, which could hold details.
+export function workerProblem(error) {
+  const text = String(error?.message || error || '');
+  if (/Google sign-in failed|gcloud|invalid_grant|reauth|UNAUTHENTICATED|401/i.test(text)) return 'Google sign-in on the Mac needs attention. Run gcloud auth login there.';
+  if (/PERMISSION_DENIED|403/i.test(text)) return 'The Google account on the Mac cannot open this Firebase project.';
+  if (/ENOTFOUND|ECONNRESET|ETIMEDOUT|UNAVAILABLE|DEADLINE_EXCEEDED|network/i.test(text)) return 'The Mac cannot reach Firestore. Check its internet connection.';
+  return 'The worker hit an error. Run npm run doctor in worker/ on the Mac.';
+}

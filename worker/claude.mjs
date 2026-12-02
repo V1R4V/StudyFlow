@@ -55,7 +55,7 @@ export function claudeArgs({ model, effort } = {}) {
 // which could hold account details.
 export function explainFailure(diagnostic) {
   const text = String(diagnostic || '');
-  if (/usage limit|rate limit|too many requests|overloaded/i.test(text)) return 'Claude usage limit reached. Try again later.';
+  if (/usage limit|rate limit|too many requests|overloaded|usage credits|out of (?:extra )?usage/i.test(text)) return 'Claude usage limit reached for this model. Pick another model or try again later.';
   if (/not logged in|log ?in|sign ?in|unauthori[sz]ed|authenticat|oauth|credential/i.test(text)) return 'Claude sign-in needs attention on your Mac. Run claude there and sign in.';
   if (/unknown option|unexpected argument|error: option/i.test(text)) return 'Update Claude Code on your Mac (claude update), then try again.';
   if (/model/i.test(text) && /not found|not available|invalid|access/i.test(text)) return 'That Claude model is not available to your account.';
