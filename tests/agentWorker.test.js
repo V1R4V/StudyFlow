@@ -47,6 +47,8 @@ test('Claude runs with no tools, no MCP, no settings, plugins or hooks, and no s
   assert.ok(!args.some(a => /dangerously|bypassPermissions|--add-dir|--allowedTools/.test(a)));
   assert.deepEqual(claudeArgs({ model: 'sonnet' }).slice(-2), ['--model', 'sonnet']);
   assert.throws(() => claudeArgs({ model: 'x --dangerously-skip-permissions' }));
+  assert.deepEqual(claudeArgs({ effort: 'medium' }).slice(-2), ['--effort', 'medium']);
+  assert.throws(() => claudeArgs({ effort: 'medium --x' }));
 });
 
 test('the child gets no API key, so it signs in with the Claude subscription', () => {

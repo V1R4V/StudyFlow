@@ -24,7 +24,9 @@ export function childEnv(env = process.env) {
   return out;
 }
 
-export function claudeArgs({ model } = {}) {
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+export function claudeArgs({ model, effort } = {}) {
   const args = [
     '--print',
     '--output-format', 'json',
@@ -41,6 +43,10 @@ export function claudeArgs({ model } = {}) {
   if (model) {
     if (!MODEL_PATTERN.test(model)) throw new Error('STUDYFLOW_CLAUDE_MODEL has an unexpected format.');
     args.push('--model', model);
+  }
+  if (effort) {
+    if (!EFFORTS.includes(effort)) throw new Error('STUDYFLOW_CLAUDE_EFFORT must be low, medium, high, xhigh or max.');
+    args.push('--effort', effort);
   }
   return args;
 }
@@ -85,8 +91,8 @@ export function modelOf(stdout) {
 }
 
 // Returns { proposal, model }: the (still untrusted) proposal and the model id.
-export async function runClaude(prompt, { spawn = nodeSpawn, env = process.env, model = env.STUDYFLOW_CLAUDE_MODEL, timeoutMs = TIMEOUT_MS } = {}) {
-  const args = claudeArgs({ model });
+export async function runClaude(prompt, { spawn = nodeSpawn, env = process.env, model = env.STUDYFLOW_CLAUDE_MODEL, effort = env.STUDYFLOW_CLAUDE_EFFORT, timeoutMs = TIMEOUT_MS } = {}) {
+  const args = claudeArgs({ model, effort });
   const dir = await mkdtemp(join(tmpdir(), 'studyflow-agent-'));
   try {
     const stdout = await new Promise((resolve, reject) => {
