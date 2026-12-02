@@ -19,6 +19,7 @@ import { shiftDateStr } from '../src/utils/sessions.js';
 import { buildPrompt, historyFromJobs } from './prompt.mjs';
 import { runClaude } from './claude.mjs';
 import { checkJob, checkOwnerUid } from './guard.mjs';
+import { chatIdOf } from '../src/agent/chats.js';
 
 const VERSION = 1;
 const POLL_MS = 30_000;
@@ -63,20 +64,21 @@ async function propose(ref, jobId) {
     root.collection('planEntries').get().then(docs),
     root.collection('sessions').where('date', '>=', shiftDateStr(today, -SESSION_LOOKBACK_DAYS)).get().then(docs),
     root.collection('reminders').where('done', '==', false).get().then(docs),
-    jobs.orderBy('createdAt', 'desc').limit(20).get(),
+    // Newest across all chats; history keeps only this chat's, so look wider than one chat holds.
+    jobs.orderBy('createdAt', 'desc').limit(60).get(),
   ]);
   const subjectIds = subjects.map(subjectKey);
   const names = new Map(subjects.map(s => [subjectKey(s), String(s.name || '').slice(0, AGENT_LIMITS.SUBJECT_NAME_MAX)]));
   const subjectName = id => names.get(id) || 'a subject';
-  const history = historyFromJobs(recent.docs.map(d => ({ id: d.id, data: d.data() })), jobId, { subjectIds, subjectName, today });
+  const history = historyFromJobs(recent.docs.map(d => ({ id: d.id, data: d.data() })), jobId, { subjectIds, subjectName, today, chatId: chatIdOf(job) });
   const snapshot = buildSnapshot({ subjects, sessions, planEntries, reminders, today, timeZone });
-  const raw = await runClaude(buildPrompt({ message, history, snapshot }));
+  const { proposal: raw, model } = await runClaude(buildPrompt({ message, history, snapshot }));
   // Claude's answer is untrusted: narrow it to changes the app accepts.
   const draft = hardenProposal(raw, { subjectIds, today });
   if (!draft.reply && draft.actions.length === 0) throw new Error('Claude returned an empty answer. Try again.');
   const draftJson = JSON.stringify(draft);
   if (draftJson.length > AGENT_LIMITS.MAX_DRAFT_CHARS) throw new Error('The answer was too long. Ask for less at once.');
-  return { draftJson, count: draft.actions.length, dropped: draft.dropped };
+  return { draftJson, count: draft.actions.length, dropped: draft.dropped, model };
 }
 
 let again = false;
@@ -100,11 +102,11 @@ async function poll() {
       state = 'busy';
       await heartbeat();
       try {
-        const { draftJson, count, dropped } = await propose(doc.ref, doc.id);
+        const { draftJson, count, dropped, model } = await propose(doc.ref, doc.id);
         await db.runTransaction(async tx => {
           const job = (await tx.get(doc.ref)).data();
           if (job?.workerId === claim && job.status === 'processing' && !job.archived) {
-            tx.update(doc.ref, { status: 'review', draftJson, error: '', workerId: '', leaseUntil: null, updatedAt: stamp() });
+            tx.update(doc.ref, { status: 'review', draftJson, model, error: '', workerId: '', leaseUntil: null, updatedAt: stamp() });
           }
         });
         console.log(`${new Date().toISOString()} job ${doc.id}: proposed ${count} change(s), dropped ${dropped}`);
