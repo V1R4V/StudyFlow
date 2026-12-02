@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
-import { claudeArgs, childEnv, runClaude, parseClaudeOutput, explainFailure } from '../worker/claude.mjs';
+import { claudeArgs, childEnv, runClaude, parseClaudeOutput, explainFailure, modelOf } from '../worker/claude.mjs';
 import { checkJob, checkOwnerUid, MAX_JOB_AGE_MS } from '../worker/guard.mjs';
 import { buildPrompt, historyFromJobs, MAX_PROMPT_CHARS, SYSTEM_PROMPT } from '../worker/prompt.mjs';
 import { buildSnapshot, todayIn } from '../src/agent/snapshot.js';
@@ -56,9 +56,10 @@ test('the child gets no API key, so it signs in with the Claude subscription', (
 
 test('runClaude sends the prompt on stdin from an empty temp folder and returns the structured answer', async () => {
   const answer = { reply: 'hi', actions: [] };
-  const { spawn, calls } = fakeSpawn({ stdout: ok(answer) });
+  const stdout = JSON.stringify({ ...JSON.parse(ok(answer)), modelUsage: { 'claude-sonnet-5-5': { costUSD: 0 } } });
+  const { spawn, calls } = fakeSpawn({ stdout });
   const result = await runClaude('PROMPT', { spawn, env: { PATH: '/bin', HOME: '/h', ANTHROPIC_API_KEY: 'sk' } });
-  assert.deepEqual(result, answer);
+  assert.deepEqual(result, { proposal: answer, model: 'claude-sonnet-5-5' });
   assert.equal(calls[0].bin, 'claude');
   assert.equal(calls[0].stdin, 'PROMPT');
   assert.ok(calls[0].cwdExisted);
@@ -75,6 +76,13 @@ test('failures become friendly messages without the CLI\'s own text', async () =
   assert.match(explainFailure('something else'), /could not finish/);
   const errorResult = JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in' });
   assert.throws(() => parseClaudeOutput(errorResult), /sign-in/);
+});
+
+test('the answering model comes from the CLI usage, and anything odd is left out', () => {
+  assert.equal(modelOf(JSON.stringify({ modelUsage: { 'claude-opus-5-5': {} } })), 'claude-opus-5-5');
+  assert.equal(modelOf(JSON.stringify({ modelUsage: { 'bad id with spaces': {}, 'claude-haiku-5-5': {} } })), 'claude-haiku-5-5');
+  assert.equal(modelOf(JSON.stringify({ result: 'no usage here' })), '');
+  assert.equal(modelOf('not json'), '');
 });
 
 test('a run that hangs is stopped', async () => {
@@ -119,6 +127,19 @@ test('history comes from this chat\'s answered jobs, oldest first, and skips the
   assert.deepEqual(history.map(t => t.student), ['first', 'second']);
   assert.deepEqual(history[1].proposed_changes, [{ change: 'Plan 2h of Math on 2026-12-03', outcome: 'done' }]);
   assert.equal(history[0].proposed_changes[0].outcome, 'not decided');
+});
+
+test('history stays inside the chat being answered', () => {
+  const draft = JSON.stringify({ reply: 'ok', actions: [] });
+  const jobs = [
+    { id: 'now', data: { chatId: 'a', status: 'processing', message: 'current' } },
+    { id: 'j3', data: { chatId: 'b', status: 'review', message: 'other chat', draftJson: draft } },
+    { id: 'j2', data: { chatId: 'a', status: 'review', message: 'same chat', draftJson: draft } },
+    { id: 'j1', data: { status: 'review', message: 'before chats', draftJson: draft } },
+  ];
+  const opts = { subjectIds: [], subjectName: () => 'x', today: '2026-12-02' };
+  assert.deepEqual(historyFromJobs(jobs, 'now', { ...opts, chatId: 'a' }).map(t => t.student), ['same chat']);
+  assert.deepEqual(historyFromJobs(jobs, 'now', opts).map(t => t.student), ['before chats']);
 });
 
 test('the snapshot holds only the owner\'s planning data, and the prompt stays within its size cap', () => {

@@ -1,7 +1,18 @@
 /* Agent page. Colors come from the theme tokens so light and dark both work. */
 .sf-agent-page {
-  max-width: 56rem;
+  max-width: 72rem;
   margin: 0 auto;
+  --agent-h: clamp(30rem, calc(100dvh - 12rem), 56rem);
+  /* Depth: a hairline ring, then stacked soft shadows from tight to wide. */
+  --lift-1: 0 0 0 1px var(--border-color), 0 1px 2px rgba(16, 17, 20, 0.06), 0 4px 10px rgba(16, 17, 20, 0.06), 0 14px 28px -8px rgba(16, 17, 20, 0.12);
+  --lift-2: 0 0 0 1px var(--border-color), 0 2px 4px rgba(16, 17, 20, 0.08), 0 10px 20px rgba(16, 17, 20, 0.1), 0 26px 48px -12px rgba(16, 17, 20, 0.22);
+  /* The top edge catches the light. */
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+[data-theme="dark"] .sf-agent-page {
+  --lift-1: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 14px rgba(0, 0, 0, 0.4), 0 18px 36px -10px rgba(0, 0, 0, 0.55);
+  --lift-2: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 2px 4px rgba(0, 0, 0, 0.55), 0 12px 24px rgba(0, 0, 0, 0.5), 0 30px 56px -12px rgba(0, 0, 0, 0.7);
+  --edge: inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 /* Header */
@@ -24,11 +35,7 @@
   color: var(--muted-strong);
   font-size: var(--font-sm);
 }
-.sf-agent-header-side {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-md);
-}
+.sf-agent-model { font-weight: 500; }
 .sf-agent-worker {
   font-size: var(--font-xs);
   font-weight: 600;
@@ -45,19 +52,124 @@
   background: var(--text-light);
 }
 .sf-agent-worker.is-online::before { background: var(--success); }
-.sf-agent-newchat {
-  color: var(--muted-strong);
-  text-decoration: none;
-  font-size: var(--font-sm);
-  padding: 0.25rem 0.5rem;
+
+/* Chat list beside the conversation */
+.sf-agent-layout {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: var(--spacing-lg);
+  align-items: start;
 }
-.sf-agent-newchat:hover { color: var(--text-dark); }
+.sf-agent-history,
+.sf-agent-chat {
+  border: 1px solid transparent; /* keeps an edge in forced-colors mode, where shadows vanish */
+  box-shadow: var(--lift-1), var(--edge);
+}
+.sf-agent-history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-sm);
+  height: var(--agent-h);
+  padding: 0.75rem;
+  border-radius: var(--radius-xl);
+  background: var(--bg-white);
+}
+.sf-agent-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+}
+.sf-agent-search { border-radius: var(--radius-md); }
+.sf-agent-chatlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sf-agent-chatitem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-md);
+}
+.sf-agent-chatitem.is-active { background: var(--primary-tint-strong, rgba(63, 81, 232, 0.14)); }
+.sf-agent-chatbtn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  text-align: left;
+  padding: 0.5rem 2.25rem 0.5rem 0.65rem;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  color: var(--text-dark);
+}
+.sf-agent-chatbtn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.sf-agent-chattitle {
+  max-width: 100%;
+  font-size: var(--font-sm);
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sf-agent-chatmeta { font-size: var(--font-xs); color: var(--muted-strong); }
+.sf-agent-chatdel {
+  position: absolute;
+  right: 0.25rem;
+  top: 50%;
+  translate: 0 -50%;
+  width: 2rem;
+  height: 2rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--muted-strong);
+}
+.sf-agent-chatdel:hover { color: var(--danger-text); background: var(--danger-tint, rgba(239, 68, 68, 0.12)); }
+.sf-agent-chatdel:focus-visible { outline: 2px solid var(--primary); }
+.sf-agent-confirm {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-xs);
+  padding: 0.4rem 0.5rem 0.4rem 0.65rem;
+  font-size: var(--font-sm);
+  color: var(--danger-text);
+}
+[data-theme="dark"] .sf-agent-confirm { color: var(--danger); }
+.sf-agent-confirm-actions { display: inline-flex; align-items: center; gap: var(--spacing-xs); }
+.sf-agent-chatempty { padding: 0.5rem 0.65rem; font-size: var(--font-sm); color: var(--muted-strong); }
+.sf-agent-history-toggle { display: none; margin-bottom: var(--spacing-md); }
+
+/* Hover affordances only where there is a hover. */
+@media (hover: hover) {
+  .sf-agent-chatitem:not(.is-active):hover { background: var(--row-hover, rgba(0, 0, 0, 0.04)); }
+  .sf-agent-chatdel { opacity: 0; }
+  .sf-agent-chatitem:hover .sf-agent-chatdel,
+  .sf-agent-chatdel:focus-visible { opacity: 1; }
+}
 
 /* Chat surface */
 .sf-agent-chat {
   display: flex;
   flex-direction: column;
-  height: clamp(30rem, calc(100dvh - 12rem), 56rem);
+  height: var(--agent-h);
   overflow: hidden;
 }
 .sf-agent-scroll {
@@ -92,10 +204,12 @@
 }
 .sf-agent-user {
   align-self: flex-end;
-  background: var(--primary-tint-strong, rgba(63, 81, 232, 0.14));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--primary) 20%, transparent), var(--primary-tint-strong, rgba(63, 81, 232, 0.14)));
+  box-shadow: 0 1px 2px rgba(16, 17, 20, 0.12), var(--edge);
 }
 .sf-agent-assistant {
   background: color-mix(in srgb, var(--text-dark) 5%, transparent);
+  box-shadow: 0 1px 2px rgba(16, 17, 20, 0.08), var(--edge);
 }
 .sf-agent-reply {
   display: flex;
@@ -104,6 +218,17 @@
   animation: sf-rise 0.22s ease-out both;
 }
 .sf-agent-reply .sf-orb { margin-top: 0.4rem; }
+.sf-agent-replybody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.sf-agent-modeltag {
+  padding-left: 0.35rem;
+  font-size: var(--font-xs);
+  color: var(--muted-strong);
+}
 
 /* The orb: three blurred colour blobs drifting inside a lit sphere. */
 .sf-orb {
@@ -184,9 +309,10 @@
 .sf-agent-changes {
   align-self: stretch;
   max-width: 40rem;
-  border: 1px solid var(--border-color);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--text-dark) 3%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text-dark) 6%, var(--bg-white)), var(--bg-white));
+  box-shadow: var(--lift-1), var(--edge);
   overflow: hidden;
 }
 .sf-agent-changes-head {
@@ -304,16 +430,19 @@
   flex-direction: column;
   gap: 0.15rem;
   text-align: left;
-  padding: 0.8rem 1rem;
-  background: transparent;
+  padding: 0.9rem 1.1rem;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text-dark) 6%, var(--bg-white)), var(--bg-white));
   color: var(--text-dark);
-  border: 1px solid var(--border-color);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
-  transition: border-color 0.15s, background-color 0.15s;
+  box-shadow: var(--lift-1), var(--edge);
+  transition: transform 0.18s ease-out, box-shadow 0.18s ease-out;
 }
-.sf-agent-suggestion:hover:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--row-hover, transparent);
+@media (hover: hover) {
+  .sf-agent-suggestion:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: var(--lift-2), var(--edge);
+  }
 }
 .sf-agent-suggestion:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sf-agent-suggestion:disabled { opacity: 0.55; }
@@ -352,6 +481,15 @@
   margin: var(--spacing-xs) 0 0;
   font-size: var(--font-xs);
   color: var(--muted-strong);
+}
+
+@media (max-width: 767.98px) {
+  .sf-agent-layout { grid-template-columns: 1fr; }
+  .sf-agent-history-toggle { display: inline-flex; }
+  .sf-agent-history { display: none; height: auto; max-height: 18rem; margin-bottom: var(--spacing-md); }
+  .sf-agent-history.is-open { display: flex; }
+  .sf-agent-chatdel { opacity: 1; width: 2.75rem; height: 2.75rem; }
+  .sf-agent-chatbtn { padding-right: 3rem; min-height: 2.75rem; }
 }
 
 @media (max-width: 575.98px) {

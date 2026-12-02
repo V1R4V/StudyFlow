@@ -77,6 +77,14 @@ export function parseClaudeOutput(stdout) {
   throw new Error('Claude returned an unreadable response. Try again.');
 }
 
+// The model that answered, from the CLI's per-model usage ('' if it isn't there).
+export function modelOf(stdout) {
+  try {
+    return Object.keys(JSON.parse(stdout).modelUsage || {}).find(id => MODEL_PATTERN.test(id)) || '';
+  } catch { return ''; }
+}
+
+// Returns { proposal, model }: the (still untrusted) proposal and the model id.
 export async function runClaude(prompt, { spawn = nodeSpawn, env = process.env, model = env.STUDYFLOW_CLAUDE_MODEL, timeoutMs = TIMEOUT_MS } = {}) {
   const args = claudeArgs({ model });
   const dir = await mkdtemp(join(tmpdir(), 'studyflow-agent-'));
@@ -111,7 +119,7 @@ export async function runClaude(prompt, { spawn = nodeSpawn, env = process.env, 
       child.stdin.on('error', () => {});
       child.stdin.end(prompt);
     });
-    return parseClaudeOutput(stdout);
+    return { proposal: parseClaudeOutput(stdout), model: modelOf(stdout) };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -114,7 +114,17 @@ test('agent rules: only the owner, only once their worker exists, only allowed m
   r = await commit(me, `studyflow_v1/${owner}/agentJobs/j1`, { archived: false }, { mask: ['archived', 'updatedAt'], stamps: ['updatedAt'] });
   assert.equal(r.status, 403, r.body);
 
-  // Jobs are never deleted from the app.
-  r = await fetch(`${base}/studyflow_v1/${owner}/agentJobs/j1`, { method: 'DELETE', headers: { Authorization: `Bearer ${me}` } });
+  // A job can say which chat it belongs to, within limits.
+  r = await commit(me, `studyflow_v1/${owner}/agentJobs/c1`, newJob({ chatId: 'chat-abc' }), { stamps });
+  assert.equal(r.status, 200, r.body);
+  for (const chatId of ['', 'x'.repeat(65)]) {
+    r = await commit(me, `studyflow_v1/${owner}/agentJobs/cbad`, newJob({ chatId }), { stamps });
+    assert.equal(r.status, 403, `${chatId.length} -> ${r.body}`);
+  }
+
+  // The owner can delete their own chat history; nobody else can.
+  r = await fetch(`${base}/studyflow_v1/${owner}/agentJobs/j1`, { method: 'DELETE', headers: { Authorization: `Bearer ${token(other)}` } });
   assert.equal(r.status, 403);
+  r = await fetch(`${base}/studyflow_v1/${owner}/agentJobs/j1`, { method: 'DELETE', headers: { Authorization: `Bearer ${me}` } });
+  assert.equal(r.status, 200);
 });

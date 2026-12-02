@@ -8,7 +8,9 @@ import { db } from '../services/firebase';
 import { AGENT_LIMITS } from './toolSchemas';
 import { parseResults } from './proposal';
 
-export const JOBS_SHOWN = 20;
+// The newest requests across all chats. Chats are built from these, so this is
+// also how far back the history list reaches.
+export const JOBS_SHOWN = 100;
 // The worker checks in every 30 seconds; after this long it counts as off.
 export const OFFLINE_AFTER_MS = 2 * 60 * 1000;
 
@@ -29,9 +31,10 @@ export function watchAgentJobs(uid, onChange, onError) {
     err => onError?.(err));
 }
 
-export async function queueAgentJob(uid, { message, timeZone }) {
+export async function queueAgentJob(uid, { message, timeZone, chatId }) {
   const now = serverTimestamp();
   const ref = await addDoc(jobsRef(uid), {
+    chatId,
     status: 'queued',
     message: message.slice(0, AGENT_LIMITS.MAX_USER_TEXT_CHARS),
     context: { timeZone: String(timeZone || 'UTC').slice(0, 64) },
@@ -51,9 +54,11 @@ export function retryAgentJob(uid, jobId) {
   return updateDoc(jobRef(uid, jobId), { status: 'queued', error: '', updatedAt: serverTimestamp() });
 }
 
-export async function archiveAgentJobs(uid, jobIds) {
+// Deletes a whole chat. A request the worker is still answering just loses its
+// reply: the worker only writes back to a job that still exists.
+export async function deleteAgentChat(uid, jobIds) {
   const batch = writeBatch(db);
-  for (const id of jobIds) batch.update(jobRef(uid, id), { archived: true, updatedAt: serverTimestamp() });
+  for (const id of jobIds) batch.delete(jobRef(uid, id));
   await batch.commit();
 }
 

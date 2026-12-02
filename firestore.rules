@@ -293,6 +293,8 @@ service cloud.firestore {
         'workerId',
         'leaseUntil',
         'archived',
+        'chatId',
+        'model',
         'createdAt',
         'updatedAt'
       ])
@@ -308,6 +310,10 @@ service cloud.firestore {
       && isShortString(data.workerId, 64)
       && (data.leaseUntil == null || data.leaseUntil is timestamp)
       && data.archived is bool
+      // Which chat the request belongs to. Jobs from before chats have none.
+      && (!('chatId' in data) || (data.chatId is string && data.chatId.size() > 0 && data.chatId.size() <= 64))
+      // The model that answered, written by the worker.
+      && (!('model' in data) || (data.model is string && data.model.size() <= 64))
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -416,7 +422,9 @@ service cloud.firestore {
             || (request.resource.data.archived == true
               && onlyChanges(['archived', 'updatedAt']))
           );
-        allow delete: if false;
+        // The owner can delete their own chat history. The agent itself never
+        // deletes anything: its tools have no delete action.
+        allow delete: if isOwner(userId);
       }
 
       match /agentStatus/{statusId} {
