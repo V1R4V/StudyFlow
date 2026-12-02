@@ -3,3 +3,27 @@ export function modelLabel(id) {
   const match = /^claude-([a-z]+)-(\d+)-(\d+)(?:-\d{8})?$/.exec(id || '');
   return match ? `${match[1][0].toUpperCase()}${match[1].slice(1)} ${match[2]}.${match[3]}` : id || '';
 }
+
+// True for a full model id the worker recorded after answering, as opposed to
+// the alias the student picked when sending.
+export const isAnsweredModel = id => /^claude-[a-z]+-\d+-\d+(?:-\d{8})?$/.test(id || '');
+
+// The models the student can pick for a request. The worker turns an alias
+// into `claude --model <alias>`, which runs the latest model of that family on
+// the student's own Claude plan. '' means the worker's default.
+export const MODEL_CHOICES = [
+  { id: '', label: 'Default' },
+  { id: 'opus', label: 'Opus' },
+  { id: 'sonnet', label: 'Sonnet' },
+  { id: 'haiku', label: 'Haiku' },
+  { id: 'fable', label: 'Fable' },
+];
+const ALIASES = new Set(MODEL_CHOICES.map(choice => choice.id).filter(Boolean));
+
+// A picked model as it may be sent and run: a known alias, or '' for the
+// default. Anything else (an old answered id, a tampered value) is ''.
+export const requestedModel = value => (typeof value === 'string' && ALIASES.has(value) ? value : '');
+
+// The worker writes this into its status document. The page uses it to tell
+// the student when the Mac runs older code than the page expects.
+export const WORKER_VERSION = 2;

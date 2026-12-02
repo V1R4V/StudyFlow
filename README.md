@@ -124,7 +124,17 @@ The **Agent** page lets you ask Claude to plan your week, set goals, log study y
 
    Logs go to `~/Library/Logs/studyflow-agent-worker.log`. To stop it: `launchctl bootout gui/$(id -u)/com.studyflow.agent-worker`.
 
-Optional worker variables: `STUDYFLOW_CLAUDE_MODEL` (a model alias such as `sonnet`) and `STUDYFLOW_CLAUDE_BIN` (full path to `claude`). Requests run on your Claude plan's usage. If your Mac is asleep, messages wait, and anything older than 6 hours is turned down so it isn't planned against a stale date.
+   The plist runs the worker under `caffeinate -i`, so the Mac doesn't idle-sleep while it runs. Closing the lid on battery still puts it to sleep.
+
+Optional worker variables: `STUDYFLOW_CLAUDE_MODEL` (the default model alias, such as `sonnet`) and `STUDYFLOW_CLAUDE_BIN` (full path to `claude`). The model menu in the chat picks Opus, Sonnet, Haiku or Fable for one request; Default uses `STUDYFLOW_CLAUDE_MODEL`. Requests run on your Claude plan's usage. If your Mac is asleep, messages wait, and anything older than 6 hours is turned down so it isn't planned against a stale date.
+
+**When the page says "Mac offline".** The worker checks in every 30 seconds; after 2 minutes without a check-in the page shows offline, with the time it was last seen. That means the Mac was asleep or the worker wasn't running. On the Mac:
+
+```bash
+cd StudyFlow && git pull && cd worker && npm install && npm run doctor
+```
+
+`npm run doctor` only reads. It says whether launchd runs the worker and how it last exited, when the Mac last slept and why, whether the Google sign-in answers, when the worker last checked in, and how many messages wait. Restart the worker with `launchctl kickstart -k gui/$(id -u)/com.studyflow.agent-worker`. After a `git pull` that changes the plist, copy it again and run `launchctl bootout` then `launchctl bootstrap` as in step 5.
 
 ## Technology
 

@@ -6,10 +6,7 @@
 // account's study data and writes only the job and the heartbeat. It never
 // writes subjects, sessions, plans or reminders; the owner applies each
 // change from the Agent page, under their own Firebase session and rules.
-import { Firestore, FieldValue, Timestamp } from '@google-cloud/firestore';
-import { OAuth2Client } from 'google-auth-library';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { FieldValue, Timestamp } from '@google-cloud/firestore';
 import { randomUUID } from 'node:crypto';
 import { AGENT_LIMITS } from '../src/agent/toolSchemas.js';
 import { hardenProposal } from '../src/agent/proposal.js';
@@ -20,8 +17,11 @@ import { buildPrompt, historyFromJobs } from './prompt.mjs';
 import { runClaude } from './claude.mjs';
 import { checkJob, checkOwnerUid } from './guard.mjs';
 import { chatIdOf } from '../src/agent/chats.js';
+import { WORKER_VERSION, requestedModel } from '../src/agent/model.js';
+import { connect } from './firestore.mjs';
+import { workerProblem } from './guard.mjs';
 
-const VERSION = 1;
+const VERSION = WORKER_VERSION;
 const POLL_MS = 30_000;
 const LEASE_MS = 240_000;
 
@@ -30,15 +30,8 @@ const account = process.env.STUDYFLOW_GOOGLE_ACCOUNT;
 const projectId = process.env.STUDYFLOW_PROJECT_ID;
 if (!account || !projectId) throw new Error('Set STUDYFLOW_GOOGLE_ACCOUNT and STUDYFLOW_PROJECT_ID.');
 
-// Firestore access uses the owner's gcloud login, so no service account key
-// sits on disk. The token is fetched fresh from gcloud and never logged.
-const exec = promisify(execFile);
-const authClient = new OAuth2Client();
-authClient.refreshHandler = async () => ({
-  access_token: (await exec('gcloud', ['auth', 'print-access-token', `--account=${account}`])).stdout.trim(),
-  expiry_date: Date.now() + 50 * 60 * 1000,
-});
-const db = new Firestore({ projectId, authClient });
+// Firestore access uses the owner's gcloud login (see firestore.mjs).
+const db = connect({ account, projectId });
 const root = db.collection('studyflow_v1').doc(uid);
 const jobs = root.collection('agentJobs');
 const status = root.collection('agentStatus').doc('mac');
@@ -46,10 +39,15 @@ const stamp = () => FieldValue.serverTimestamp();
 
 let busy = false;
 let state = 'ready';
+let problem = '';
+const startedAt = Timestamp.now();
+// The page reads this every time it opens: updatedAt older than 2 minutes
+// shows "Mac offline", and message explains an error state.
 const heartbeat = () => status.set({
   state,
-  message: state === 'busy' ? 'Working on a request.' : state === 'error' ? 'Cannot reach Firestore.' : 'Ready.',
+  message: state === 'busy' ? 'Working on a request.' : state === 'error' ? problem : 'Ready.',
   version: VERSION,
+  startedAt,
   updatedAt: stamp(),
 });
 
@@ -72,7 +70,9 @@ async function propose(ref, jobId) {
   const subjectName = id => names.get(id) || 'a subject';
   const history = historyFromJobs(recent.docs.map(d => ({ id: d.id, data: d.data() })), jobId, { subjectIds, subjectName, today, chatId: chatIdOf(job) });
   const snapshot = buildSnapshot({ subjects, sessions, planEntries, reminders, today, timeZone });
-  const { proposal: raw, model } = await runClaude(buildPrompt({ message, history, snapshot }));
+  // The model the student picked on the page, if it is one we offer; else the worker's default.
+  const picked = requestedModel(job.model) || undefined;
+  const { proposal: raw, model } = await runClaude(buildPrompt({ message, history, snapshot }), { model: picked });
   // Claude's answer is untrusted: narrow it to changes the app accepts.
   const draft = hardenProposal(raw, { subjectIds, today });
   if (!draft.reply && draft.actions.length === 0) throw new Error('Claude returned an empty answer. Try again.');
@@ -125,9 +125,10 @@ async function poll() {
     }
   } catch (error) {
     state = 'error';
+    problem = workerProblem(error);
     // Only the message: an exec error's stdout could hold a token.
     const cause = error instanceof Error ? error.message.replace(/\s+/g, ' ').slice(0, 300) : String(error);
-    console.error(`${new Date().toISOString()} Worker cannot reach Firestore: ${cause}`);
+    console.error(`${new Date().toISOString()} Worker problem: ${problem} (${cause})`);
     await heartbeat().catch(() => {});
   } finally {
     busy = false;
@@ -135,6 +136,7 @@ async function poll() {
   }
 }
 
+console.log(`${new Date().toISOString()} StudyFlow agent worker ${VERSION} started.`);
 await poll();
 setInterval(poll, POLL_MS);
 // A new request starts at once instead of waiting for the next poll. The

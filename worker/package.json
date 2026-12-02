@@ -6,7 +6,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node index.mjs"
+    "start": "node index.mjs",
+    "doctor": "node doctor.mjs"
   },
   "dependencies": {
     "@google-cloud/firestore": "9.4.0",

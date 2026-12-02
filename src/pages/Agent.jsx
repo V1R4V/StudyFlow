@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Container, Form, Spinner } from 'react-bootstrap';
+import { Alert, Button, Container, Form, Spinner } from 'react-bootstrap';
 import { useAuthContext } from '../context/AuthContext';
 import { useStudyData } from '../context/StudyDataContext';
 import { useReminders } from '../context/RemindersContext';
@@ -12,7 +12,7 @@ import {
   claimAction, deleteAgentChat, queueAgentJob, recordAction, retryAgentJob, watchAgentJobs,
 } from '../agent/jobs';
 import { chatMatches, groupChats, newChatId, relativeTime } from '../agent/chats';
-import { modelLabel } from '../agent/model';
+import { MODEL_CHOICES, WORKER_VERSION, isAnsweredModel, modelLabel, requestedModel } from '../agent/model';
 import { localDateString } from '../utils/sessions';
 import '../styles/agent.css';
 
@@ -24,38 +24,31 @@ const SUGGESTIONS = [
 ];
 
 const NO_JOBS = [];
+const NO_OFF = new Set();
+const MODEL_KEY = 'sf-agent-model';
 
-const STATUS_LABEL = { done: 'Done', skipped: 'Skipped', failed: 'Failed', applying: 'Interrupted' };
-
-// Proposed changes are shown in these groups, in this order.
-const GROUPS = [
-  ['plan', 'Study plan'],
-  ['reminder', 'Reminders'],
-  ['goal', 'Subjects and goals'],
-  ['log', 'Logged study'],
-];
-const GROUP_OF = {
-  set_plan_hours: 'plan',
-  create_reminder: 'reminder',
-  set_subject_goal: 'goal',
-  create_subject: 'goal',
-  log_study_session: 'log',
-};
+function readModel() {
+  try { return requestedModel(window.localStorage.getItem(MODEL_KEY)); } catch { return ''; }
+}
+function saveModel(value) {
+  try { window.localStorage.setItem(MODEL_KEY, value); } catch { /* private window: the pick lasts this visit */ }
+}
 
 // Noon avoids a date slipping a day when the browser's zone differs from the stored one.
-const dayLabel = ymd => new Date(`${ymd}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const asDate = ymd => new Date(`${ymd}T12:00:00`);
+const dayLabel = ymd => asDate(ymd).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const chipDay = ymd => asDate(ymd).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
 const timeLabel = hhmm => {
   const [h, m] = hhmm.split(':').map(Number);
   return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 };
+const hoursLabel = h => `${Number(h)}h`;
 
-// One change as a short title and a quieter detail line.
+// One non-plan change as a short title and a quieter detail.
 function present(action, subjectName) {
   const i = action.input || {};
   const subject = subjectName(i.subject_id);
   switch (action.tool) {
-    case 'set_plan_hours':
-      return { title: i.hours > 0 ? `${subject}: ${i.hours}h` : `Clear ${subject} plan`, detail: dayLabel(i.date) };
     case 'create_reminder':
       return {
         title: i.title,
@@ -63,65 +56,154 @@ function present(action, subjectName) {
           i.priority && i.priority !== 'none' && `${i.priority} priority`, i.subject_id && subject].filter(Boolean).join(' · '),
       };
     case 'set_subject_goal':
-      return { title: `${subject}: ${i.weekly_goal_hours}h a week`, detail: i.daily_goal_hours != null ? `${i.daily_goal_hours}h a day` : '' };
+      return { title: `${subject} goal: ${hoursLabel(i.weekly_goal_hours)} a week`, detail: i.daily_goal_hours != null ? `${hoursLabel(i.daily_goal_hours)} a day` : '' };
     case 'create_subject':
-      return { title: `New subject: ${i.name}`, detail: i.weekly_goal_hours != null ? `${i.weekly_goal_hours}h a week` : '' };
+      return { title: `New subject: ${i.name}`, detail: i.weekly_goal_hours != null ? `${hoursLabel(i.weekly_goal_hours)} a week` : '' };
     case 'log_study_session':
-      return { title: `${subject}: ${i.minutes} min`, detail: dayLabel(i.date) };
+      return { title: `Log ${i.minutes} min of ${subject}`, detail: dayLabel(i.date) };
     default:
       return { title: describeAction(action, subjectName), detail: '' };
   }
 }
 
-// The changes Claude proposed for one request, grouped by kind. Each row can be
-// applied or skipped on its own; with several open, "Apply all" does the rest.
-function Changes({ job, actions, results, working, anyWorking, subjectName, onApply, onSkip, onApplyAll, onSkipAll }) {
+const KIND_LABEL = { create_reminder: 'To-do', set_subject_goal: 'Goal', create_subject: 'Subject', log_study_session: 'Log' };
+const STATE_LABEL = { done: 'Applied', skipped: 'Skipped', failed: 'Failed', applying: 'Applying' };
+
+// Plan changes become one row per subject with a chip per day, so a week plan
+// reads as a small grid instead of a long list.
+function planRows(actions, subjectName) {
+  const bySubject = new Map();
+  for (const action of actions) {
+    if (action.tool !== 'set_plan_hours') continue;
+    const id = action.input.subject_id;
+    if (!bySubject.has(id)) bySubject.set(id, []);
+    bySubject.get(id).push(action);
+  }
+  return [...bySubject].map(([id, list]) => ({
+    id,
+    name: subjectName(id),
+    actions: [...list].sort((a, b) => a.input.date.localeCompare(b.input.date)),
+  }));
+}
+
+// The changes Claude proposed for one request. Every change starts selected;
+// the student taps what they don't want and applies the rest in one go.
+// Unselected changes are skipped. Nothing runs without that press.
+function Proposal({ job, actions, results, working, anyWorking, subjectName, deselected, onToggle, onApply, onSkipAll }) {
+  const [expanded, setExpanded] = useState(false);
   const reviewing = job.status === 'review';
   const open = reviewing ? actions.filter(a => !results[a.id]) : [];
+  const picked = open.filter(a => !deselected.has(a.id));
+  const plans = planRows(actions, subjectName);
+  const others = actions.filter(a => a.tool !== 'set_plan_hours');
+  const counts = actions.reduce((acc, a) => {
+    const s = results[a.id]?.status;
+    if (s) acc[s] = (acc[s] || 0) + 1;
+    return acc;
+  }, {});
+
+  const stateOf = action => {
+    if (working[`${job.id}:${action.id}`]) return 'applying';
+    const outcome = results[action.id]?.status;
+    if (outcome) return outcome;
+    return deselected.has(action.id) ? 'off' : 'on';
+  };
+
+  // Once every change is decided, the card folds to one line.
+  if (!open.length && !expanded) {
+    const summary = [
+      counts.done && `${counts.done} applied`,
+      counts.skipped && `${counts.skipped} skipped`,
+      counts.failed && `${counts.failed} failed`,
+    ].filter(Boolean).join(' · ') || 'Reviewed';
+    return (
+      <button type="button" className="sf-proposal-folded" onClick={() => setExpanded(true)} aria-expanded="false">
+        <span className="sf-proposal-folded-count">{actions.length} {actions.length === 1 ? 'change' : 'changes'}</span>
+        <span>{summary}</span>
+        <span className="sf-proposal-folded-show">Show</span>
+      </button>
+    );
+  }
+
+  const chip = action => {
+    const state = stateOf(action);
+    const editable = reviewing && (state === 'on' || state === 'off');
+    const text = action.input.hours > 0 ? hoursLabel(action.input.hours) : 'clear';
+    const error = results[action.id]?.error;
+    const spoken = `${subjectName(action.input.subject_id)}, ${dayLabel(action.input.date)}, ${text}`;
+    const inner = (
+      <>
+        <span className="sf-chip-day">{chipDay(action.input.date)}</span>
+        <span className="sf-chip-val">{text}</span>
+      </>
+    );
+    return editable ? (
+      <button key={action.id} type="button" className={`sf-chip is-${state}`} aria-pressed={state === 'on'}
+        disabled={anyWorking} onClick={() => onToggle(action.id)} aria-label={spoken}>{inner}</button>
+    ) : (
+      <span key={action.id} className={`sf-chip is-${state}`} title={error || STATE_LABEL[state] || undefined}
+        aria-label={`${spoken}: ${STATE_LABEL[state] || ''}`}>{inner}</span>
+    );
+  };
+
+  const applyLabel = picked.length === open.length && open.length > 1 ? `Apply all ${open.length}` : picked.length > 1 ? `Apply ${picked.length}` : 'Apply';
+
   return (
-    <section className="sf-agent-changes" aria-label="Proposed changes">
-      <header className="sf-agent-changes-head">
-        <span>Proposed changes</span>
-        <span className="sf-agent-count">{open.length ? `${open.length} of ${actions.length} waiting` : `${actions.length} reviewed`}</span>
+    <section className="sf-proposal" aria-label="Proposed changes">
+      <header className="sf-proposal-head">
+        <span className="sf-proposal-title">Proposed changes</span>
+        <span className="sf-proposal-meta">
+          {open.length ? `${picked.length} of ${open.length} selected` : `${actions.length} reviewed`}
+          {!open.length && <button type="button" className="sf-linkbtn" onClick={() => setExpanded(false)}>Hide</button>}
+        </span>
       </header>
-      {GROUPS.map(([group, label]) => {
-        const rows = actions.filter(a => GROUP_OF[a.tool] === group);
-        if (!rows.length) return null;
-        return (
-          <div key={group} className="sf-agent-group">
-            <h3 className="sf-agent-group-title">{label}</h3>
-            <ul className="sf-agent-rows">
-              {rows.map(action => {
-                const outcome = results[action.id];
-                const busy = !!working[`${job.id}:${action.id}`];
-                const state = busy ? 'applying' : outcome?.status || 'pending';
-                const { title, detail } = present(action, subjectName);
-                return (
-                  <li key={action.id} className={`sf-agent-row is-${state}`}>
-                    <div className="sf-agent-row-text">
-                      <span className="sf-agent-row-title">{title}</span>
-                      {detail && <span className="sf-agent-row-detail">{detail}</span>}
-                      {outcome?.error && <span className="sf-agent-row-detail">{outcome.error}</span>}
-                    </div>
-                    {busy ? <Spinner animation="border" size="sm" />
-                      : outcome ? <span className="sf-agent-row-status">{STATUS_LABEL[outcome.status]}</span>
-                        : reviewing && (
-                          <span className="sf-agent-row-actions">
-                            <Button size="sm" variant="link" className="sf-agent-skip" disabled={anyWorking} onClick={() => onSkip(action)}>Skip</Button>
-                            <Button size="sm" disabled={anyWorking} onClick={() => onApply(action)}>Apply</Button>
-                          </span>
-                        )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      })}
-      {open.length > 1 && (
-        <footer className="sf-agent-changes-foot">
-          <Button size="sm" variant="link" className="sf-agent-skip" disabled={anyWorking} onClick={onSkipAll}>Skip all</Button>
-          <Button size="sm" disabled={anyWorking} onClick={onApplyAll}>Apply all {open.length}</Button>
+
+      {plans.length > 0 && (
+        <div className="sf-proposal-block">
+          <div className="sf-proposal-label">Study plan</div>
+          {plans.map(row => (
+            <div key={row.id} className="sf-plan-row">
+              <span className="sf-plan-subject" title={row.name}>{row.name}</span>
+              <span className="sf-plan-chips">{row.actions.map(chip)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {others.length > 0 && (
+        <ul className="sf-proposal-list">
+          {others.map(action => {
+            const state = stateOf(action);
+            const editable = reviewing && (state === 'on' || state === 'off');
+            const { title, detail } = present(action, subjectName);
+            const error = results[action.id]?.error;
+            return (
+              <li key={action.id} className={`sf-item is-${state}`}>
+                {editable ? (
+                  <input type="checkbox" className="form-check-input sf-item-check" checked={state === 'on'} disabled={anyWorking}
+                    onChange={() => onToggle(action.id)} aria-label={`Include: ${title}`} />
+                ) : <span className={`sf-item-mark is-${state}`} aria-hidden="true" />}
+                <span className="sf-item-kind">{KIND_LABEL[action.tool] || 'Change'}</span>
+                <span className="sf-item-text">
+                  <span className="sf-item-title">{title}</span>
+                  {(error || detail) && <span className="sf-item-detail">{error || detail}</span>}
+                </span>
+                {!editable && <span className={`sf-item-state is-${state}`}>{STATE_LABEL[state]}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {open.length > 0 && (
+        <footer className="sf-proposal-foot">
+          <span className="sf-proposal-hint">{picked.length < open.length ? 'Unselected changes are skipped.' : 'Tap a change to leave it out.'}</span>
+          <span className="sf-proposal-actions">
+            <Button size="sm" variant="link" className="sf-linkbtn" disabled={anyWorking} onClick={onSkipAll}>Skip all</Button>
+            <Button size="sm" disabled={anyWorking || !picked.length} onClick={onApply}>
+              {anyWorking ? <><Spinner animation="border" size="sm" /> Applying…</> : applyLabel}
+            </Button>
+          </span>
         </footer>
       )}
     </section>
@@ -129,7 +211,6 @@ function Changes({ job, actions, results, working, anyWorking, subjectName, onAp
 }
 
 // The agent's mark: a soft orb of three drifting colour blobs. Decorative only.
-// active adds an outward pulse while Claude is working.
 function Orb({ size = 'sm', active = false }) {
   return (
     <span className={`sf-orb sf-orb-${size}${active ? ' is-active' : ''}`} aria-hidden="true">
@@ -138,13 +219,80 @@ function Orb({ size = 'sm', active = false }) {
   );
 }
 
+// "seen 16h ago", "seen yesterday", "seen Dec 2".
+function seenLabel(ms, now) {
+  if (!ms) return 'never seen';
+  const r = relativeTime(ms, now);
+  if (r === 'now') return 'seen just now';
+  if (/^\d+[mh]$/.test(r)) return `seen ${r} ago`;
+  if (r === 'Yesterday') return 'seen yesterday';
+  return `seen ${r}`;
+}
+
+function StatusPill({ status, onClick, open }) {
+  const tone = status.online ? (status.busy ? 'busy' : 'online') : status.errored ? 'error' : 'offline';
+  const text = status.online ? (status.busy ? 'Mac working' : 'Mac online')
+    : status.errored ? 'Mac worker error' : `Mac offline · ${seenLabel(status.seenAt, status.now)}`;
+  return (
+    <button type="button" className={`sf-status is-${tone}`} onClick={onClick} aria-expanded={open} aria-controls="sf-agent-diagnose">
+      <span className="sf-status-dot" aria-hidden="true" />
+      {text}
+      <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="sf-status-caret">
+        <path d="M5 8l5 5 5-5" />
+      </svg>
+    </button>
+  );
+}
+
+// Why the Mac reads offline, from the worker's own check-ins, and the exact
+// commands to run on the Mac.
+function Diagnose({ status, onClose }) {
+  const when = status.seenAt ? new Date(status.seenAt).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : null;
+  const old = status.version < WORKER_VERSION;
+  let title;
+  let body;
+  if (status.errored) {
+    title = 'Your Mac worker is running but stuck';
+    body = <>It reports: <q>{status.message || 'an error'}</q></>;
+  } else if (!status.fresh) {
+    title = 'Your Mac worker has stopped checking in';
+    body = when
+      ? <>Its last check-in was <strong>{when}</strong>. It checks in every 30 seconds while it runs, so since then the Mac has been asleep or the worker hasn't been running. Messages you send wait until it's back.</>
+      : <>It has never checked in.</>;
+  } else {
+    title = status.busy ? 'Your Mac is answering a request' : 'Your Mac worker is online';
+    body = <>Last check-in {seenLabel(status.seenAt, status.now).replace('seen ', '')}.</>;
+  }
+  return (
+    <section id="sf-agent-diagnose" className="sf-diagnose" aria-label="Mac worker status">
+      <div className="sf-diagnose-head">
+        <strong>{title}</strong>
+        <button type="button" className="sf-linkbtn" onClick={onClose}>Close</button>
+      </div>
+      <p className="sf-diagnose-body">{body}</p>
+      {old && (
+        <p className="sf-diagnose-body">The Mac runs an older worker (version {status.version}). Pull the latest code and restart it to use the model picker and these checks.</p>
+      )}
+      {(!status.online || old) && (
+        <ol className="sf-diagnose-steps">
+          <li>On your Mac, in the StudyFlow folder, update and check:
+            <pre><code>git pull && cd worker && npm install && npm run doctor</code></pre>
+            It says whether the worker is running, when the Mac last slept and why, and whether a sign-in needs you.
+          </li>
+          <li>Restart the worker:
+            <pre><code>launchctl kickstart -k gui/$(id -u)/com.studyflow.agent-worker</code></pre>
+          </li>
+        </ol>
+      )}
+    </section>
+  );
+}
+
 // The worker gives up on Claude after 3 minutes, so a long wait is worth saying out loud.
 const SLOW_AFTER_S = 90;
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-// What the student sees while a request is queued or being worked on: which
-// stage it is in, how long it has been, and a plain note when the Mac is off.
-function WaitNotice({ job, online }) {
+function WaitNotice({ job, status, onWhy }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -154,30 +302,56 @@ function WaitNotice({ job, online }) {
   const started = typeof job.createdAt?.toMillis === 'function' ? job.createdAt.toMillis() : now;
   const seconds = Math.max(0, Math.floor((now - started) / 1000));
 
-  if (job.status === 'queued' && !online) {
+  if (job.status === 'queued' && !status.online) {
     return (
-      <div className="sf-agent-thinking is-offline" role="status">
-        Your Mac worker is offline, so nothing will happen yet. Start it and this request runs by itself.
-        <span className="sf-agent-elapsed">{clock(seconds)}</span>
+      <div className="sf-wait is-offline" role="status">
+        <span>Waiting for your Mac. It's {status.errored ? 'reporting an error' : 'offline'}, so this runs once it's back.</span>
+        <button type="button" className="sf-linkbtn" onClick={onWhy}>Why?</button>
       </div>
     );
   }
   const working = job.status === 'processing';
+  const picked = MODEL_CHOICES.find(choice => choice.id && choice.id === requestedModel(job.model));
   return (
-    <div className="sf-agent-thinking" role="status" aria-live="polite">
+    <div className="sf-wait" role="status" aria-live="polite">
       <Orb active />
       <span>
-        {working ? 'Claude is working on it…' : 'Sent to your Mac…'}
-        {working && seconds >= SLOW_AFTER_S && ' This is taking longer than usual. It stops by itself after 3 minutes and you can try again.'}
-        {working && seconds < SLOW_AFTER_S && ' Usually under a minute.'}
+        {working ? `Thinking${picked ? ` with ${picked.label}` : ''}…` : 'Sent to your Mac…'}
+        {working && seconds >= SLOW_AFTER_S && ' Taking longer than usual; it stops by itself after 3 minutes.'}
       </span>
-      <span className="sf-agent-elapsed">{clock(seconds)}</span>
+      <span className="sf-wait-clock">{clock(seconds)}</span>
     </div>
   );
 }
 
 function errorOf(result) {
   try { return JSON.parse(result.content)?.error || 'That change could not be saved.'; } catch { return 'That change could not be saved.'; }
+}
+
+// Keeps a scroll box pinned to its end while the reader is at the end, also
+// when content grows after render (a reply arriving, a card unfolding).
+function useStickToBottom(trigger) {
+  const boxRef = useRef(null);
+  const innerRef = useRef(null);
+  const pinned = useRef(true);
+  const toEnd = useCallback(() => {
+    const box = boxRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, []);
+  const onScroll = useCallback(() => {
+    const box = boxRef.current;
+    if (box) pinned.current = box.scrollHeight - box.scrollTop - box.clientHeight < 96;
+  }, []);
+  useLayoutEffect(() => { if (pinned.current) toEnd(); }, [trigger, toEnd]);
+  useEffect(() => {
+    const inner = innerRef.current;
+    if (!inner || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => { if (pinned.current) toEnd(); });
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [toEnd]);
+  const pin = useCallback(() => { pinned.current = true; toEnd(); }, [toEnd]);
+  return { boxRef, innerRef, onScroll, pin };
 }
 
 // Keyed by uid so a different account never sees the previous account's chat.
@@ -198,15 +372,16 @@ function AgentChat({ user }) {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [working, setWorking] = useState({}); // `${jobId}:${actionId}` -> true while it runs
+  const [off, setOff] = useState({}); // jobId -> Set of action ids the student left out
   const [error, setError] = useState(null);
   const [picked, setPicked] = useState(null); // the chat the student opened; null = the latest
   const [draftId] = useState(newChatId); // the id of the first chat, before any exists
   const [query, setQuery] = useState('');
-  const [confirmId, setConfirmId] = useState(null); // the chat waiting for "Delete?" to be confirmed
-  const [historyOpen, setHistoryOpen] = useState(false); // the chat list on a phone
+  const [confirmId, setConfirmId] = useState(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [diagnoseOpen, setDiagnoseOpen] = useState(false);
+  const [model, setModel] = useState(readModel);
   const [now, setNow] = useState(() => Date.now());
-  const endRef = useRef(null);
-  const openedRef = useRef(null);
 
   // Changes run through the same context functions the app's pages use, under
   // this user's Firebase session. The executor reads the latest state on every
@@ -239,18 +414,13 @@ function AgentChat({ user }) {
     return () => clearInterval(timer);
   }, []);
 
-  // Chats are grouped from the requests already loaded, so opening one is instant.
   const chats = useMemo(() => groupChats(jobs), [jobs]);
   const activeId = picked ?? chats[0]?.id ?? draftId;
   const ordered = chats.find(chat => chat.id === activeId)?.jobs ?? NO_JOBS;
-
-  // Opening another chat jumps to its end; a new reply glides there.
-  useEffect(() => {
-    const switched = openedRef.current !== activeId;
-    openedRef.current = activeId;
-    const calm = switched || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    endRef.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'end' });
-  }, [ordered, activeId]);
+  const scroll = useStickToBottom(ordered);
+  const { pin } = scroll;
+  // Opening another chat starts at its end.
+  useLayoutEffect(() => { pin(); }, [activeId, pin]);
 
   const subjectIds = useMemo(() => study.subjects.map(s => String(s.firestoreId ?? s.id)), [study.subjects]);
   const subjectName = useCallback(id => {
@@ -261,6 +431,12 @@ function AgentChat({ user }) {
   // The composer waits only for the chat on screen; another chat can already be answering.
   const waiting = ordered.some(job => job.status === 'queued' || job.status === 'processing');
 
+  function pickModel(value) {
+    const next = requestedModel(value);
+    setModel(next);
+    saveModel(next);
+  }
+
   async function send(text) {
     const trimmed = text.trim();
     if (!trimmed || sending || waiting || !uid) return;
@@ -270,8 +446,9 @@ function AgentChat({ user }) {
     }
     setSending(true);
     setError(null);
+    pin();
     try {
-      await queueAgentJob(uid, { message: trimmed, timeZone, chatId: activeId });
+      await queueAgentJob(uid, { message: trimmed, timeZone, chatId: activeId, model });
       setInput('');
     } catch {
       setError('Your message could not be sent. Try again.');
@@ -299,10 +476,14 @@ function AgentChat({ user }) {
     try { await recordAction(uid, job.id, action.id, { status: 'skipped' }, allIds); } catch { setError('Could not skip that change.'); }
   }
 
-  async function applyAll(job, actions, results) {
+  // Applies the selected changes in order and skips the ones left out.
+  async function applySelected(job, actions, results) {
     const allIds = actions.map(a => a.id);
+    const leftOut = off[job.id] ?? NO_OFF;
     for (const action of actions) {
-      if (!results[action.id]) await apply(job, action, allIds);
+      if (results[action.id]) continue;
+      if (leftOut.has(action.id)) await skip(job, action, allIds);
+      else await apply(job, action, allIds);
     }
   }
 
@@ -313,7 +494,14 @@ function AgentChat({ user }) {
     }
   }
 
-  // A new chat is a new id: the agent only remembers the chat it is answering in.
+  function toggle(jobId, actionId) {
+    setOff(prev => {
+      const next = new Set(prev[jobId] ?? NO_OFF);
+      if (next.has(actionId)) next.delete(actionId); else next.add(actionId);
+      return { ...prev, [jobId]: next };
+    });
+  }
+
   function newChat() {
     setHistoryOpen(false);
     setConfirmId(null);
@@ -340,8 +528,8 @@ function AgentChat({ user }) {
   if (!status.enabled) {
     return (
       <Container fluid className="py-4 sf-agent-page">
-        <h1 className="h3 mb-3">Agent</h1>
-        <p className="text-muted mb-0">The agent runs on a worker on your own computer, and it isn't set up for this account.</p>
+        <h1 className="sf-agent-title">Agent</h1>
+        <p className="sf-agent-sub">The agent runs on a worker on your own computer, and it isn't set up for this account.</p>
       </Container>
     );
   }
@@ -349,35 +537,30 @@ function AgentChat({ user }) {
   const today = localDateString();
   const anyWorking = Object.keys(working).length > 0;
   const shownChats = chats.filter(chat => chatMatches(chat, query));
-  const modelName = modelLabel(jobs.find(job => job.model)?.model);
+  const activeChat = chats.find(chat => chat.id === activeId);
+  const oldWorker = status.version < WORKER_VERSION;
 
   return (
     <Container fluid className="py-4 sf-agent-page">
       <header className="sf-agent-header">
-        <div>
+        <div className="sf-agent-heading">
           <h1 className="sf-agent-title">Agent</h1>
           <p className="sf-agent-sub">Plans your day and week, adds to-dos and reminders. Nothing changes until you apply it.</p>
         </div>
-        <span className={`sf-agent-worker ${status.online ? 'is-online' : 'is-offline'}`}>
-          {status.online ? (status.busy ? 'Mac busy' : 'Mac online') : 'Mac offline'}
-          {modelName && <span className="sf-agent-model"> · {modelName}</span>}
-        </span>
+        <StatusPill status={status} open={diagnoseOpen} onClick={() => setDiagnoseOpen(v => !v)} />
       </header>
 
-      <Button variant="outline-secondary" size="sm" className="sf-agent-history-toggle" aria-expanded={historyOpen}
-        onClick={() => setHistoryOpen(open => !open)}>
-        Chats{chats.length ? ` · ${chats.length}` : ''}
-      </Button>
+      {diagnoseOpen && <Diagnose status={status} onClose={() => setDiagnoseOpen(false)} />}
 
       <div className="sf-agent-layout">
         <aside className={`sf-agent-history${historyOpen ? ' is-open' : ''}`} aria-label="Chats">
-          <Button className="sf-agent-new" onClick={newChat}>
-            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <Button variant="outline-secondary" size="sm" className="sf-agent-new" onClick={newChat}>
+            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M10 4v12M4 10h12" />
             </svg>
             New chat
           </Button>
-          {chats.length > 3 && (
+          {chats.length > 5 && (
             <Form.Control type="search" size="sm" className="sf-agent-search" placeholder="Search chats" value={query}
               onChange={e => setQuery(e.target.value)} aria-label="Search chats" />
           )}
@@ -388,7 +571,7 @@ function AgentChat({ user }) {
                   <div className="sf-agent-confirm" role="alert">
                     <span>Delete this chat?</span>
                     <span className="sf-agent-confirm-actions">
-                      <Button size="sm" variant="link" className="sf-agent-skip" onClick={() => setConfirmId(null)}>Cancel</Button>
+                      <Button size="sm" variant="link" className="sf-linkbtn" onClick={() => setConfirmId(null)}>Cancel</Button>
                       <Button size="sm" variant="danger" disabled={anyWorking} onClick={() => removeChat(chat)}>Delete</Button>
                     </span>
                   </div>
@@ -399,7 +582,7 @@ function AgentChat({ user }) {
                       <span className="sf-agent-chatmeta">{relativeTime(chat.updatedAt, now)}</span>
                     </button>
                     <button type="button" className="sf-agent-chatdel" aria-label={`Delete chat: ${chat.title}`} onClick={() => setConfirmId(chat.id)}>
-                      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4M11.5 9v4" />
                       </svg>
                     </button>
@@ -411,89 +594,108 @@ function AgentChat({ user }) {
           </ul>
         </aside>
 
-        <Card className="sf-agent-chat">
-          <Card.Body className="sf-agent-scroll" role="log" aria-label="Conversation with the agent">
-            {!loaded && <div className="sf-agent-thinking"><Spinner animation="border" size="sm" /> Loading your chats…</div>}
-            {loaded && ordered.length === 0 && (
-              <div className="sf-agent-empty">
-                <Orb size="lg" />
-                <h2 className="sf-agent-empty-title">What should we get done?</h2>
-                <p className="sf-agent-empty-sub">I'll ask what's due first, then plan around it. This chat starts fresh: I only remember what we say in it.</p>
-                <div className="sf-agent-suggestions">
-                  {SUGGESTIONS.map(s => (
-                    <button key={s.title} type="button" className="sf-agent-suggestion" onClick={() => send(s.text)} disabled={sending || waiting}>
-                      <span className="sf-agent-suggestion-title">{s.title}</span>
-                      <span className="sf-agent-suggestion-hint">{s.hint}</span>
-                    </button>
-                  ))}
+        <section className="sf-agent-chat" aria-label="Conversation">
+          <div className="sf-agent-chatbar">
+            <button type="button" className="sf-agent-history-toggle" aria-expanded={historyOpen} onClick={() => setHistoryOpen(v => !v)}>
+              <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+              <span className="visually-hidden">Chats</span>
+            </button>
+            <span className="sf-agent-chatname">{activeChat?.title || 'New chat'}</span>
+          </div>
+
+          <div className="sf-agent-scroll" ref={scroll.boxRef} onScroll={scroll.onScroll} role="log" aria-label="Conversation with the agent">
+            <div className="sf-agent-thread" ref={scroll.innerRef}>
+              {!loaded && <div className="sf-wait"><Spinner animation="border" size="sm" /> Loading your chats…</div>}
+              {loaded && ordered.length === 0 && (
+                <div className="sf-agent-empty">
+                  <Orb size="lg" />
+                  <h2 className="sf-agent-empty-title">What should we get done?</h2>
+                  <p className="sf-agent-empty-sub">I'll ask what's due first, then plan around it. Each chat starts fresh.</p>
+                  <div className="sf-agent-suggestions">
+                    {SUGGESTIONS.map(s => (
+                      <button key={s.title} type="button" className="sf-agent-suggestion" onClick={() => send(s.text)} disabled={sending || waiting}>
+                        <span className="sf-agent-suggestion-title">{s.title}</span>
+                        <span className="sf-agent-suggestion-hint">{s.hint}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {ordered.map(job => {
-              const draft = parseDraft(job.draftJson, { subjectIds, today });
-              const results = parseResults(job.resultsJson);
-              const actions = draft?.actions ?? [];
-              const allIds = actions.map(a => a.id);
-              return (
-                <div key={job.id} className="sf-agent-turn">
-                  <div className="sf-agent-msg sf-agent-user">{job.message}</div>
+              {ordered.map(job => {
+                const draft = parseDraft(job.draftJson, { subjectIds, today });
+                const results = parseResults(job.resultsJson);
+                const actions = draft?.actions ?? [];
+                return (
+                  <div key={job.id} className="sf-turn">
+                    <div className="sf-msg-user">{job.message}</div>
 
-                  {(job.status === 'queued' || job.status === 'processing') && <WaitNotice job={job} online={status.online} />}
-                  {job.status === 'error' && (
-                    <Alert variant="warning" className="py-2 mb-0 d-flex justify-content-between align-items-center gap-2">
-                      <span>{job.error || 'The request failed.'}</span>
-                      <Button size="sm" variant="outline-dark" disabled={waiting}
-                        onClick={() => retryAgentJob(uid, job.id).catch(() => setError('Could not resend that message.'))}>Try again</Button>
-                    </Alert>
-                  )}
+                    {(job.status === 'queued' || job.status === 'processing') && (
+                      <WaitNotice job={job} status={status} onWhy={() => setDiagnoseOpen(true)} />
+                    )}
+                    {job.status === 'error' && (
+                      <div className="sf-msg-error" role="alert">
+                        <span>{job.error || 'The request failed.'}</span>
+                        <Button size="sm" variant="outline-secondary" disabled={waiting}
+                          onClick={() => retryAgentJob(uid, job.id).catch(() => setError('Could not resend that message.'))}>Try again</Button>
+                      </div>
+                    )}
 
-                  {(job.status === 'review' || job.status === 'done') && draft && (
-                    <>
-                      {draft.reply && (
-                        <div className="sf-agent-reply">
-                          <Orb />
-                          <div className="sf-agent-replybody">
-                            <div className="sf-agent-msg sf-agent-assistant">{draft.reply}</div>
-                            {job.model && <span className="sf-agent-modeltag">{modelLabel(job.model)}</span>}
-                          </div>
+                    {(job.status === 'review' || job.status === 'done') && draft && (
+                      <div className="sf-msg-agent">
+                        <Orb />
+                        <div className="sf-msg-agent-body">
+                          {draft.reply && <div className="sf-msg-agent-text">{draft.reply}</div>}
+                          {actions.length > 0 && (
+                            <Proposal job={job} actions={actions} results={results} working={working} anyWorking={anyWorking}
+                              subjectName={subjectName} deselected={off[job.id] ?? NO_OFF}
+                              onToggle={actionId => toggle(job.id, actionId)}
+                              onApply={() => applySelected(job, actions, results)}
+                              onSkipAll={() => skipAll(job, actions, results)} />
+                          )}
+                          {(isAnsweredModel(job.model) || draft.dropped > 0) && (
+                            <div className="sf-msg-agent-meta">
+                              {isAnsweredModel(job.model) && <span>{modelLabel(job.model)}</span>}
+                              {draft.dropped > 0 && <span>{draft.dropped === 1 ? '1 change left out: the app couldn\'t accept it' : `${draft.dropped} changes left out: the app couldn't accept them`}</span>}
+                            </div>
+                          )}
                         </div>
-                      )}
-                      {actions.length > 0 && (
-                        <Changes job={job} actions={actions} results={results} working={working} anyWorking={anyWorking} subjectName={subjectName}
-                          onApply={action => apply(job, action, allIds)} onSkip={action => skip(job, action, allIds)}
-                          onApplyAll={() => applyAll(job, actions, results)} onSkipAll={() => skipAll(job, actions, results)} />
-                      )}
-                      {draft.dropped > 0 && (
-                        <div className="sf-agent-note">
-                          {draft.dropped === 1 ? '1 suggested change was left out because the app couldn\'t accept it.' : `${draft.dropped} suggested changes were left out because the app couldn't accept them.`}
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-              );
-            })}
-            <div ref={endRef} />
-          </Card.Body>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
 
-          <Card.Footer>
+          <div className="sf-agent-composer-wrap">
             {error && <Alert variant="warning" className="py-2 mb-2" dismissible onClose={() => setError(null)}>{error}</Alert>}
-            <Form onSubmit={e => { e.preventDefault(); send(input); }} className="sf-agent-composer">
-              <Form.Control as="textarea" rows={Math.min(5, input.split('\n').length)} value={input} maxLength={AGENT_LIMITS.MAX_USER_TEXT_CHARS}
+            <Form onSubmit={e => { e.preventDefault(); send(input); }} className="sf-composer">
+              <Form.Control as="textarea" rows={Math.min(6, Math.max(1, input.split('\n').length))} value={input} maxLength={AGENT_LIMITS.MAX_USER_TEXT_CHARS}
                 placeholder={waiting ? 'Waiting for the answer…' : 'Plan my day, add a task, set a reminder…'}
                 onChange={e => setInput(e.target.value)} disabled={sending || waiting}
-                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(input); } }}
-                aria-label="Message the agent" />
-              <button type="submit" className="sf-agent-send" aria-label="Send message" disabled={sending || waiting || !input.trim()}>
-                <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M10 16V4M5 9l5-5 5 5" />
-                </svg>
-              </button>
+                onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }}
+                aria-label="Message the agent" className="sf-composer-input" />
+              <div className="sf-composer-bar">
+                <label className="sf-model" title={oldWorker ? 'Update the worker on your Mac to use this' : 'Which Claude model answers'}>
+                  <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M10 2.5l1.9 4.6 4.6 1.9-4.6 1.9L10 15.5l-1.9-4.6L3.5 9l4.6-1.9z" />
+                  </svg>
+                  <select value={model} onChange={e => pickModel(e.target.value)} aria-label="Model">
+                    {MODEL_CHOICES.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+                  </select>
+                </label>
+                {oldWorker && model && <span className="sf-composer-note">Needs the updated Mac worker</span>}
+                <span className="sf-composer-hint">Enter to send · Shift+Enter for a new line</span>
+                <button type="submit" className="sf-send" aria-label="Send message" disabled={sending || waiting || !input.trim()}>
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M10 16V4M5 9l5-5 5 5" />
+                  </svg>
+                </button>
+              </div>
             </Form>
-            <p className="sf-agent-hint">Enter to send. Shift+Enter for a new line.</p>
-          </Card.Footer>
-        </Card>
+          </div>
+        </section>
       </div>
     </Container>
   );
