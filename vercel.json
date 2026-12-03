@@ -1,11 +1,32 @@
 {
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "studyflow-v1r4v\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://studyflow.vibhrav.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "studyflow-v1r4v\\.vercel\\.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "studyflow-v1r4v\\.vercel\\.app"
+        }
+      ],
       "destination": "https://studyflow.vibhrav.com/:path*",
       "permanent": true
     }
   ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
 }
