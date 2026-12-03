@@ -12,7 +12,7 @@ export function codexArgs({ model, schemaPath, outputPath }) {
   return ['exec', '--ignore-user-config', '--ephemeral', '--skip-git-repo-check',
     '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'unified_exec',
     '--disable', 'apps', '--disable', 'plugins', '--disable', 'view_image', '--disable', 'browser_use', '--disable', 'computer_use', '-c', 'web_search="disabled"',
-    '--model', model, '--output-schema', schemaPath, '--output-last-message', outputPath, '-'];
+    '--model', model, '--output-schema', schemaPath, '--output-last-message', outputPath, '--json', '-'];
 }
 
 export function parseCodexOutput(text) {
@@ -28,6 +28,28 @@ export function parseCodexOutput(text) {
   throw new Error('Codex returned an unreadable response. Try again.');
 }
 
+// Token counts from Codex's JSON event stream: the last event that carries
+// usage (turn.completed). Codex reports no cost or context size.
+export function codexUsage(events) {
+  let found = null;
+  for (const line of String(events || '').split('\n')) {
+    let event;
+    try { event = JSON.parse(line); } catch { continue; }
+    const u = event?.usage;
+    if (u && typeof u === 'object' && Number.isFinite(u.input_tokens)) found = u;
+  }
+  if (!found) return null;
+  const cached = Math.max(0, Math.round(Number(found.cached_input_tokens) || 0));
+  return {
+    inputTokens: Math.max(0, Math.round(found.input_tokens) - cached),
+    cacheReadTokens: cached,
+    cacheWriteTokens: 0,
+    outputTokens: Math.max(0, Math.round(Number(found.output_tokens) || 0)),
+    costUsd: 0,
+    contextWindow: 0,
+  };
+}
+
 export function codexSchema() {
   const schema = proposalSchema();
   for (const variant of schema.properties.actions.items.anyOf) {
@@ -41,19 +63,24 @@ export function codexSchema() {
   return schema;
 }
 
-export async function runCodex(prompt, { model, env = process.env, timeoutMs = TIMEOUT_MS } = {}) {
+export async function runCodex(prompt, { model, env = process.env, timeoutMs = TIMEOUT_MS, signal } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'studyflow-codex-'));
   const schemaPath = join(dir, 'schema.json');
   const outputPath = join(dir, 'answer.json');
   try {
     await writeFile(schemaPath, JSON.stringify(codexSchema()));
     const args = codexArgs({ model, schemaPath, outputPath });
+    let events = '';
     await new Promise((resolve, reject) => {
-      const child = spawn(env.STUDYFLOW_CODEX_BIN || 'codex', args, { cwd: dir, env: { ...childEnv(env), ...(env.CODEX_HOME ? { CODEX_HOME: env.CODEX_HOME } : {}) }, stdio: ['pipe', 'ignore', 'pipe'] });
+      const child = spawn(env.STUDYFLOW_CODEX_BIN || 'codex', args, { cwd: dir, env: { ...childEnv(env), ...(env.CODEX_HOME ? { CODEX_HOME: env.CODEX_HOME } : {}) }, stdio: ['pipe', 'pipe', 'pipe'] });
       let diagnostic = '';
+      child.stdout.on('data', chunk => { events = (events + chunk).slice(-200_000); });
       let done = false;
       const finish = error => { if (done) return; done = true; clearTimeout(timer); error ? reject(error) : resolve(); };
-      const timer = setTimeout(() => { child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 10000).unref(); finish(new Error('Codex took too long. Try a smaller request.')); }, timeoutMs);
+      const halt = message => { child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 10000).unref(); finish(new Error(message)); };
+      const timer = setTimeout(() => halt('Codex took too long. Try a smaller request.'), timeoutMs);
+      if (signal?.aborted) halt('Stopped.');
+      signal?.addEventListener('abort', () => halt('Stopped.'), { once: true });
       child.stderr.on('data', chunk => { diagnostic = (diagnostic + chunk).slice(-16000); });
       child.on('error', error => finish(new Error(error.code === 'ENOENT' ? 'Codex was not found on your Mac. Install Codex or set STUDYFLOW_CODEX_BIN.' : 'Codex could not start on your Mac.')));
       child.on('close', code => {
@@ -67,6 +94,6 @@ export async function runCodex(prompt, { model, env = process.env, timeoutMs = T
       child.stdin.on('error', () => {});
       child.stdin.end(`${SYSTEM_PROMPT}\n\nStudent data:\n${prompt}`);
     });
-    return { proposal: parseCodexOutput(await readFile(outputPath, 'utf8')), model };
+    return { proposal: parseCodexOutput(await readFile(outputPath, 'utf8')), model, usage: codexUsage(events) };
   } finally { await rm(dir, { recursive: true, force: true }); }
 }

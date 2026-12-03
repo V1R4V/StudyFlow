@@ -350,10 +350,13 @@ service cloud.firestore {
         'archived',
         'chatId',
         'model',
+        'usage',
+        'stage',
+        'stageNote',
         'createdAt',
         'updatedAt'
       ])
-      && data.status in ['queued', 'processing', 'review', 'done', 'error']
+      && data.status in ['queued', 'processing', 'review', 'done', 'error', 'cancelled']
       && isShortString(data.message, 4000)
       && data.message.size() > 0
       && data.context is map
@@ -371,6 +374,11 @@ service cloud.firestore {
       && (!('chatId' in data) || (data.chatId is string && data.chatId.size() > 0 && data.chatId.size() <= 64))
       // The model that answered, written by the worker.
       && (!('model' in data) || (data.model is string && data.model.size() <= 64))
+      // Tokens, cost and time the model reported, and the step it is on;
+      // written by the worker only (create requires neither).
+      && (!('usage' in data) || data.usage is map)
+      && (!('stage' in data) || isShortString(data.stage, 32))
+      && (!('stageNote' in data) || isShortString(data.stageNote, 160))
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
     }
@@ -549,6 +557,9 @@ service cloud.firestore {
           && request.resource.data.error == ''
           && request.resource.data.workerId == ''
           && request.resource.data.leaseUntil == null
+          && !('usage' in request.resource.data)
+          && !('stage' in request.resource.data)
+          && !('stageNote' in request.resource.data)
           && request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time;
         allow update: if isOwner(userId)
@@ -556,12 +567,18 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time
           && resource.data.archived == false
           && (
-            // Record which proposed changes were applied or skipped.
-            (resource.data.status == 'review'
+            // Record which proposed changes were applied, skipped or undone.
+            (resource.data.status in ['review', 'done']
               && request.resource.data.status in ['review', 'done']
               && request.resource.data.archived == false
               && onlyChanges(['status', 'resultsJson', 'updatedAt']))
-            // Send a failed request again.
+            // Stop a request that is waiting or being answered.
+            || (resource.data.status in ['queued', 'processing']
+              && request.resource.data.status == 'cancelled'
+              && request.resource.data.archived == false
+              && onlyChanges(['status', 'updatedAt']))
+            // Send a failed request again. (A stopped one is sent as a new
+            // request, so an old lease can't hold it up.)
             || (resource.data.status == 'error'
               && request.resource.data.status == 'queued'
               && request.resource.data.error == ''
@@ -573,6 +590,22 @@ service cloud.firestore {
           );
         // The owner can delete their own chat history. The agent itself never
         // deletes anything: its tools have no delete action.
+        allow delete: if isOwner(userId);
+      }
+
+      // A chat's name, pin, place in the pinned list and archived flag.
+      match /agentChats/{chatId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && chatId.size() <= 64
+          && request.resource.data.keys().hasOnly(['title', 'pinned', 'order', 'archived', 'updatedAt'])
+          && isShortString(request.resource.data.title, 80)
+          && request.resource.data.pinned is bool
+          && request.resource.data.order is int
+          && request.resource.data.order >= 0
+          && request.resource.data.order <= 10000
+          && request.resource.data.archived is bool
+          && request.resource.data.updatedAt == request.time;
         allow delete: if isOwner(userId);
       }
 

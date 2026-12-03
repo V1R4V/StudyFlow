@@ -90,8 +90,31 @@ export function modelOf(stdout) {
   } catch { return ''; }
 }
 
-// Returns { proposal, model }: the (still untrusted) proposal and the model id.
-export async function runClaude(prompt, { spawn = nodeSpawn, env = process.env, model = env.STUDYFLOW_CLAUDE_MODEL, effort = env.STUDYFLOW_CLAUDE_EFFORT, timeoutMs = TIMEOUT_MS } = {}) {
+const count = value => (Number.isFinite(Number(value)) && Number(value) > 0 ? Math.round(Number(value)) : 0);
+
+// Tokens, cost and context size the CLI reported, summed over every model it
+// used (null if it reported none). Cost is what the same run would cost on the
+// API; a Claude plan covers it.
+export function usageOf(stdout) {
+  let result;
+  try { result = JSON.parse(stdout); } catch { return null; }
+  const models = Object.values(result?.modelUsage || {}).filter(m => m && typeof m === 'object');
+  const raw = result?.usage || {};
+  const sum = (key, fallback) => (models.length ? models.reduce((n, m) => n + count(m[key]), 0) : count(raw[fallback]));
+  const usage = {
+    inputTokens: sum('inputTokens', 'input_tokens'),
+    cacheReadTokens: sum('cacheReadInputTokens', 'cache_read_input_tokens'),
+    cacheWriteTokens: sum('cacheCreationInputTokens', 'cache_creation_input_tokens'),
+    outputTokens: sum('outputTokens', 'output_tokens'),
+    costUsd: Math.round((Number(result?.total_cost_usd) || 0) * 1e6) / 1e6,
+    contextWindow: Math.max(0, ...models.map(m => count(m.contextWindow))),
+  };
+  return Object.values(usage).some(Boolean) ? usage : null;
+}
+
+// Returns { proposal, model, usage }: the (still untrusted) proposal, the
+// model id and what the run used. signal: aborting it stops Claude (Stop on the page).
+export async function runClaude(prompt, { spawn = nodeSpawn, env = process.env, model = env.STUDYFLOW_CLAUDE_MODEL, effort = env.STUDYFLOW_CLAUDE_EFFORT, timeoutMs = TIMEOUT_MS, signal } = {}) {
   const args = claudeArgs({ model, effort });
   const dir = await mkdtemp(join(tmpdir(), 'studyflow-agent-'));
   try {
@@ -108,6 +131,8 @@ export async function runClaude(prompt, { spawn = nodeSpawn, env = process.env, 
         finish(reject, new Error(reason));
       };
       const timer = setTimeout(() => stop('Claude took too long. Try a smaller request.'), timeoutMs);
+      if (signal?.aborted) stop('Stopped.');
+      signal?.addEventListener('abort', () => stop('Stopped.'), { once: true });
       child.stdout.on('data', chunk => { output += chunk; if (output.length > MAX_OUTPUT_CHARS) stop('Claude returned too much text. Try again.'); });
       child.stderr.on('data', chunk => { diagnostic = (diagnostic + chunk).slice(-16_000); });
       child.on('error', err => finish(reject, new Error(err?.code === 'ENOENT'
@@ -125,7 +150,7 @@ export async function runClaude(prompt, { spawn = nodeSpawn, env = process.env, 
       child.stdin.on('error', () => {});
       child.stdin.end(prompt);
     });
-    return { proposal: parseClaudeOutput(stdout), model: modelOf(stdout) };
+    return { proposal: parseClaudeOutput(stdout), model: modelOf(stdout), usage: usageOf(stdout) };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

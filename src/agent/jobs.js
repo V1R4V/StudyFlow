@@ -36,10 +36,10 @@ export function watchAgentJobs(uid, onChange, onError) {
 // Until the worker answers, a job's model field holds that pick; the worker
 // then replaces it with the id of the model that answered.
 // calendar: the JSON from calendarContext(), or '' when Calendar isn't connected.
-export async function queueAgentJob(uid, { message, timeZone, chatId, model, calendar = '' }) {
+function newJob({ message, timeZone, chatId, model, calendar = '' }) {
   const now = serverTimestamp();
   const picked = requestedModel(model);
-  const ref = await addDoc(jobsRef(uid), {
+  return {
     chatId,
     ...(picked ? { model: picked } : {}),
     status: 'queued',
@@ -53,8 +53,29 @@ export async function queueAgentJob(uid, { message, timeZone, chatId, model, cal
     archived: false,
     createdAt: now,
     updatedAt: now,
-  });
+  };
+}
+
+export async function queueAgentJob(uid, request) {
+  const ref = await addDoc(jobsRef(uid), newJob(request));
   return ref.id;
+}
+
+// Edit and regenerate: the turn and every later turn in its chat are removed
+// and the new message is queued in their place, in one write. Changes already
+// applied from the removed turns stay in the app.
+export async function replaceTurns(uid, removeIds, request) {
+  const batch = writeBatch(db);
+  for (const id of removeIds) batch.delete(jobRef(uid, id));
+  const ref = doc(jobsRef(uid));
+  batch.set(ref, newJob(request));
+  await batch.commit();
+  return ref.id;
+}
+
+// Stop: the worker drops its run and never writes the answer back.
+export function cancelAgentJob(uid, jobId) {
+  return updateDoc(jobRef(uid, jobId), { status: 'cancelled', updatedAt: serverTimestamp() });
 }
 
 export function retryAgentJob(uid, jobId) {
@@ -63,9 +84,10 @@ export function retryAgentJob(uid, jobId) {
 
 // Deletes a whole chat. A request the worker is still answering just loses its
 // reply: the worker only writes back to a job that still exists.
-export async function deleteAgentChat(uid, jobIds) {
+export async function deleteAgentChat(uid, jobIds, chatId) {
   const batch = writeBatch(db);
   for (const id of jobIds) batch.delete(jobRef(uid, id));
+  if (chatId) batch.delete(doc(db, 'studyflow_v1', uid, 'agentChats', chatId));
   await batch.commit();
 }
 
@@ -76,7 +98,7 @@ function updateResults(uid, jobId, allIds, change) {
   return runTransaction(db, async tx => {
     const snap = await tx.get(jobRef(uid, jobId));
     const job = snap.data();
-    if (!job || job.archived || job.status !== 'review') return null;
+    if (!job || job.archived || !['review', 'done'].includes(job.status)) return null;
     const results = parseResults(job.resultsJson);
     const out = change(results);
     const finished = allIds.every(id => results[id] && results[id].status !== 'applying');
@@ -98,11 +120,13 @@ export async function claimActions(uid, jobId, runIds, skipIds, allIds) {
   return claimed || [];
 }
 
-// Records how each claimed change ended. outcomes: { [actionId]: { status, error? } }.
+// Records how each claimed change ended, or how an undo went.
+// outcomes: { [actionId]: { status, error?, undo? } }; undo is what it takes
+// to reverse an applied change (see executor.undo).
 export function recordActions(uid, jobId, outcomes, allIds) {
   return updateResults(uid, jobId, allIds, results => {
-    for (const [id, { status, error }] of Object.entries(outcomes)) {
-      results[id] = error ? { status, error: String(error).slice(0, 200) } : { status };
+    for (const [id, { status, error, undo }] of Object.entries(outcomes)) {
+      results[id] = { status, ...(error ? { error: String(error).slice(0, 200) } : {}), ...(undo ? { undo } : {}) };
     }
     return true;
   });
