@@ -4,16 +4,19 @@ import {
   syncUserDataOnLogin,
   clearLocalDataOnLogout,
 } from '../services/firebaseService';
-import { checkAdmin, watchMembership } from '../invites/membership';
-import { canUseCloud, initialMembership, nextMembership, rememberMembership } from '../invites/gate';
+import { checkAdmin, redeemCode, watchMembership } from '../invites/membership';
+import { canUseCloud, gateNotice, gateStep, initialMembership, nextMembership, rememberMembership } from '../invites/gate';
+import { pendingInviteCode, setPendingInviteCode } from '../invites/pending';
 
 const AuthContext = createContext(null);
 
 // StudyFlow is invite-only. `account` is whoever is signed in; `user` is that
 // account only once it is a member (or while the gate isn't switched on in the
 // database yet). Everything that reads or writes cloud data goes by `user`,
-// so a signed-in account without an invite is treated like a guest and is
-// sent to /invite. The Firestore rules enforce the same thing on the server.
+// so a signed-in account without an invite never sees any of it. Such an
+// account is let in only if it brought a code (saved on /invite before
+// signing in); otherwise it is signed straight out again and sent back to
+// /invite. The Firestore rules enforce the same thing on the server.
 export function AuthProvider({ children }) {
   const auth = useAuth();
   const account = auth.user;
@@ -22,6 +25,11 @@ export function AuthProvider({ children }) {
   const [retry, setRetry] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const prevUidRef = useRef(null);
+  const [notice, setNotice] = useState('');
+  // The account whose turn-away has finished without signing it out (only
+  // if sign-out itself failed), so the invite screen can show instead.
+  const [gatedUid, setGatedUid] = useState(null);
+  const gatingRef = useRef(null);
 
   // Follow this account's membership live, so a redeemed code lets them in
   // at once and a removed member is let out at once.
@@ -44,6 +52,39 @@ export function AuthProvider({ children }) {
     }
     return () => { live = false; unsubscribe(); };
   }, [uid, retry]);
+
+  // Nobody without an invite stays signed in. Runs once per account, as
+  // soon as the server says it isn't a member.
+  useEffect(() => {
+    if (!uid) { gatingRef.current = null; return; }
+    const step = gateStep(membership, pendingInviteCode());
+    if (step === 'none' || gatingRef.current === uid) return;
+    gatingRef.current = uid;
+    (async () => {
+      if (step === 'redeem') {
+        let reason = 'failed';
+        try {
+          const result = await redeemCode(uid, pendingInviteCode());
+          if (result.ok) {
+            // The membership listener sees the new member and opens the app.
+            setPendingInviteCode('');
+            setNotice('');
+            return;
+          }
+          reason = result.reason;
+        } catch { /* reason stays 'failed' */ }
+        if (reason !== 'failed') setPendingInviteCode('');
+        setNotice(gateNotice(reason));
+      } else {
+        setNotice(gateNotice('not-invited'));
+      }
+      try {
+        await auth.signOut();
+      } catch {
+        setGatedUid(uid);
+      }
+    })();
+  }, [uid, membership]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const user = canUseCloud(uid, membership) ? account : null;
 
@@ -83,10 +124,14 @@ export function AuthProvider({ children }) {
   const retryMembership = useCallback(() => setRetry(n => n + 1), []);
   // Signed in but not yet answered: wait, so nobody sees a flash of the
   // wrong screen.
-  const loading = auth.loading || (!!uid && (membership === 'checking' || membership === 'none'));
+  // An account being let in or turned away waits too.
+  const loading = auth.loading
+    || (!!uid && (membership === 'checking' || membership === 'none'))
+    || (!!uid && membership === 'not-member' && gatedUid !== uid);
+  const clearNotice = useCallback(() => setNotice(''), []);
 
   return (
-    <AuthContext.Provider value={{ ...auth, loading, user, account, membership, isAdmin, retryMembership }}>
+    <AuthContext.Provider value={{ ...auth, loading, user, account, membership, isAdmin, retryMembership, notice, clearNotice }}>
       {children}
     </AuthContext.Provider>
   );

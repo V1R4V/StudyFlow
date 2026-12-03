@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Container, Card, Form, Button, Alert, Tab, Tabs } from 'react-bootstrap';
 import { useAuthContext } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -26,7 +26,9 @@ const IconMoon = () => (
 );
 
 export default function Login() {
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail } = useAuthContext();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, clearNotice } = useAuthContext();
+  // A code saved on the invite screen is redeemed as soon as they sign in.
+  const hasCode = !!pendingInviteCode();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -66,8 +68,11 @@ export default function Login() {
     try {
       // The profile is set up once the account is a member (AuthContext);
       // writing it here would be refused for an account without an invite.
+      // An account that isn't a member and brought no code is signed out
+      // again there and lands on the invite screen.
+      clearNotice();
       await signInWithGoogle();
-      navigate(pendingInviteCode() ? '/invite' : '/app');
+      navigate('/app');
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -80,12 +85,13 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
+      clearNotice();
       if (tab === 'signin') {
         await signInWithEmail(email, password);
       } else {
         await signUpWithEmail(email, password);
       }
-      navigate(pendingInviteCode() ? '/invite' : '/app');
+      navigate('/app');
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -117,6 +123,15 @@ export default function Login() {
 
           <Card className="shadow-sm">
             <Card.Body className="p-4">
+              {hasCode ? (
+                <Alert variant="success" className="small">
+                  Your invite code is saved. Sign in or create an account to join.
+                </Alert>
+              ) : (
+                <p className="small text-muted mb-3">
+                  StudyFlow is invite-only. New here? <Link to="/invite">Enter your invite code</Link> first.
+                </p>
+              )}
               {error && (
                 <Alert variant="danger" onClose={() => setError('')} dismissible>
                   {error}
@@ -242,12 +257,7 @@ export default function Login() {
           </Card>
 
           <div className="text-center mt-4">
-            <button
-              className="sf-guest-link"
-              onClick={() => navigate('/app')}
-            >
-              Continue as guest →
-            </button>
+            <Link to="/" className="sf-guest-link">← Back to StudyFlow</Link>
           </div>
         </div>
       </Container>

@@ -1,5 +1,6 @@
 // Pure decisions for the invite screen, kept apart from React and Firebase
 // so they can be tested directly.
+import { isValidCode, normalizeCode } from './code.js';
 
 const KEY = 'sf_member_v1';
 
@@ -30,6 +31,8 @@ export function rememberMembership(uid, status, store = storage()) {
 // A network error keeps what was last known rather than locking a member
 // out; anything definite replaces it.
 export function nextMembership(prev, status) {
+  // 'checking' is the local cache not knowing yet: keep what we had.
+  if (status === 'checking') return prev === 'none' ? 'checking' : prev;
   if (status === 'error') return prev === 'member' || prev === 'open' ? prev : 'error';
   return status;
 }
@@ -55,4 +58,20 @@ export function redeemMessage(reason) {
     case 'used': return 'That code has already been used. Ask for a new one.';
     default: return 'Couldn’t check the code just now. Try again in a moment.';
   }
+}
+
+// What to do with an account the database has just said isn't a member.
+// Nobody without an invite stays signed in: a code saved before sign-in is
+// redeemed, and otherwise the account is signed out again.
+export function gateStep(membership, pendingCode) {
+  if (membership !== 'not-member') return 'none';
+  return isValidCode(normalizeCode(pendingCode)) ? 'redeem' : 'sign-out';
+}
+
+// Why someone was sent back to the invite screen signed out.
+export function gateNotice(reason) {
+  if (reason === 'not-invited') {
+    return 'That account isn’t on StudyFlow yet. Enter your invite code, then sign in again.';
+  }
+  return `${redeemMessage(reason)} You’ve been signed out until a code works.`;
 }

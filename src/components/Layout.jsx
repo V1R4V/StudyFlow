@@ -8,10 +8,12 @@ import { needsInvite } from '../invites/gate';
 
 export default function Layout() {
   const { pendingSession, saveSession, discardSession } = useTimer();
-  const { account, membership } = useAuthContext();
+  const { account, membership, notice } = useAuthContext();
 
-  // Signed in without an invite: the app's cloud data is closed to them
-  // (the database rules refuse it), so send them to redeem a code.
+  // StudyFlow is invite-only: the app is for signed-in members. Anyone
+  // signed out goes to sign in (or, just turned away, to the invite screen),
+  // and an account without an invite goes to redeem a code.
+  if (!account) return <Navigate to={notice ? '/invite' : '/login'} replace />;
   if (needsInvite(account, membership)) return <Navigate to="/invite" replace />;
 
   return (

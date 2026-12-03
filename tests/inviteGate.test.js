@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canUseCloud, initialMembership, needsInvite, nextMembership, redeemMessage, rememberMembership } from '../src/invites/gate.js';
+import { canUseCloud, gateNotice, gateStep, initialMembership, needsInvite, nextMembership, redeemMessage, rememberMembership } from '../src/invites/gate.js';
 
 function memStore() {
   const m = new Map();
@@ -51,4 +51,35 @@ test('every failure has a plain message', () => {
   for (const r of ['format', 'unknown', 'revoked', 'expired', 'used', 'failed', undefined]) {
     assert.ok(redeemMessage(r).length > 10, String(r));
   }
+});
+
+test('an account the server says is not a member never stays signed in', () => {
+  // No code saved before sign-in (or a malformed one): sign straight out.
+  assert.equal(gateStep('not-member', ''), 'sign-out');
+  assert.equal(gateStep('not-member', null), 'sign-out');
+  assert.equal(gateStep('not-member', 'not-a-code'), 'sign-out');
+  // A well-formed code saved before sign-in is redeemed first.
+  assert.equal(gateStep('not-member', 'ABCD-EFGH-JKLM-NPQR-STUV'), 'redeem');
+  // Members, a database without the gate, and anything not yet known are left alone.
+  for (const s of ['member', 'open', 'checking', 'none', 'error']) {
+    assert.equal(gateStep(s, ''), 'none', s);
+    assert.equal(gateStep(s, 'ABCD-EFGH-JKLM-NPQR-STUV'), 'none', s);
+  }
+});
+
+test('a stale local cache never turns a member away', () => {
+  assert.equal(nextMembership('member', 'checking'), 'member');
+  assert.equal(nextMembership('open', 'checking'), 'open');
+  assert.equal(nextMembership('checking', 'checking'), 'checking');
+  assert.equal(nextMembership('none', 'checking'), 'checking');
+  const store = memStore();
+  rememberMembership('u', 'member', store);
+  rememberMembership('u', 'checking', store);
+  assert.equal(initialMembership('u', store), 'member');
+});
+
+test('the turned-away notice says what to do next', () => {
+  assert.match(gateNotice('not-invited'), /invite code/);
+  assert.match(gateNotice('used'), /already been used/);
+  assert.match(gateNotice('used'), /signed out/);
 });

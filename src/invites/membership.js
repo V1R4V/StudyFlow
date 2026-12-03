@@ -10,14 +10,18 @@ import { generateCode, hashCode, isValidCode, MAX_USES, normalizeCode, slotId } 
 
 const TAKEN = 'slot-taken';
 
-// Calls back with 'member', 'not-member', 'open' or 'error'.
+// Calls back with 'member', 'not-member', 'checking', 'open' or 'error'.
 // 'open' means the database refused to say: the gate's rules aren't deployed
 // yet, so the old rules (no gate) still apply and the app shouldn't lock
 // anyone out of a database that would let them in.
 export function watchMembership(uid, callback) {
   return onSnapshot(
     doc(db, 'members', uid),
-    snap => callback(snap.exists() ? 'member' : 'not-member'),
+    { includeMetadataChanges: true },
+    // Only the server can say someone isn't a member: a missing doc in the
+    // local cache just means "not known yet", so a member is never turned
+    // away (or signed out) on a stale cache.
+    snap => callback(snap.exists() ? 'member' : snap.metadata.fromCache ? 'checking' : 'not-member'),
     err => callback(err?.code === 'permission-denied' ? 'open' : 'error'),
   );
 }

@@ -4,6 +4,7 @@ import { Alert, Button, Card, Container, Form } from 'react-bootstrap';
 import { useAuthContext } from '../context/AuthContext';
 import { redeemCode } from '../invites/membership';
 import { canUseCloud, redeemMessage } from '../invites/gate';
+import { isValidCode, normalizeCode } from '../invites/code';
 import { pendingInviteCode, setPendingInviteCode } from '../invites/pending';
 
 const IconBrand = () => (
@@ -12,9 +13,11 @@ const IconBrand = () => (
   </svg>
 );
 
-// The one screen a signed-in account without an invite can reach.
+// The way into StudyFlow. A visitor enters their code here first; it is kept
+// for this tab and redeemed the moment they sign in (AuthContext). An account
+// that signs in without one is signed straight back out and lands here.
 export default function Invite() {
-  const { account, membership, signOut, retryMembership } = useAuthContext();
+  const { account, membership, signOut, retryMembership, notice, clearNotice } = useAuthContext();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [code, setCode] = useState(() => params.get('code') || pendingInviteCode());
@@ -39,7 +42,23 @@ export default function Invite() {
 
   if (allowed) return <Navigate to="/app" replace />;
 
-  async function handleSubmit(e) {
+  // Signed out: check the code's shape, keep it, then sign in. Whether it is
+  // a real, unused code is only known once they're signed in.
+  function handleContinue(e) {
+    e.preventDefault();
+    const clean = normalizeCode(code);
+    if (!isValidCode(clean)) {
+      setError(redeemMessage('format'));
+      return;
+    }
+    setError('');
+    clearNotice();
+    setPendingInviteCode(clean);
+    navigate('/login');
+  }
+
+  // Signed in without an invite (only if signing them out failed).
+  async function handleRedeem(e) {
     e.preventDefault();
     if (!account || busy) return;
     setError('');
@@ -64,6 +83,28 @@ export default function Invite() {
     navigate('/', { replace: true });
   }
 
+  const codeField = (
+    <Form.Group className="mb-3" controlId="invite-code">
+      <Form.Label>Invite code</Form.Label>
+      <Form.Control
+        value={code}
+        onChange={e => setCode(e.target.value)}
+        placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={40}
+        required
+      />
+    </Form.Group>
+  );
+
+  const errorAlert = error && (
+    <Alert variant="danger" onClose={() => setError('')} dismissible>
+      {error}
+    </Alert>
+  );
+
   return (
     <main id="main-content" className="sf-login-bg" tabIndex={-1}>
       <Container className="d-flex align-items-center justify-content-center" style={{ minHeight: '100vh' }}>
@@ -73,43 +114,36 @@ export default function Invite() {
               <IconBrand />
             </div>
             <h1 className="h3 fw-bold mb-1">StudyFlow is invite-only</h1>
-            <p className="text-muted mb-0">Enter the code you were sent to start using your account.</p>
+            <p className="text-muted mb-0">Enter the code you were sent, then sign in to join.</p>
           </div>
 
           <Card className="shadow-sm">
             <Card.Body className="p-4">
               {!account ? (
-                <>
-                  <p className="mb-3">Sign in or create an account first. Your code will be waiting here.</p>
-                  <Button as={Link} to="/login" variant="primary" className="w-100">Sign in</Button>
-                </>
+                <Form onSubmit={handleContinue} noValidate>
+                  {notice && (
+                    <Alert variant="warning" onClose={clearNotice} dismissible>
+                      {notice}
+                    </Alert>
+                  )}
+                  {errorAlert}
+                  {codeField}
+                  <Button type="submit" variant="primary" className="w-100" disabled={!code.trim()}>
+                    Continue to sign in
+                  </Button>
+                </Form>
               ) : membership === 'error' ? (
                 <>
                   <Alert variant="warning" className="mb-3">
                     Couldn’t check your access just now. Check your connection and try again.
                   </Alert>
-                  <Button variant="primary" className="w-100" onClick={retryMembership}>Try again</Button>
+                  <Button variant="primary" className="w-100 mb-2" onClick={retryMembership}>Try again</Button>
+                  <Button variant="link" className="w-100" onClick={handleSignOut}>Sign out</Button>
                 </>
               ) : (
-                <Form onSubmit={handleSubmit} noValidate>
-                  {error && (
-                    <Alert variant="danger" onClose={() => setError('')} dismissible>
-                      {error}
-                    </Alert>
-                  )}
-                  <Form.Group className="mb-3" controlId="invite-code">
-                    <Form.Label>Invite code</Form.Label>
-                    <Form.Control
-                      value={code}
-                      onChange={e => setCode(e.target.value)}
-                      placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
-                      autoComplete="off"
-                      autoCapitalize="characters"
-                      spellCheck={false}
-                      maxLength={40}
-                      required
-                    />
-                  </Form.Group>
+                <Form onSubmit={handleRedeem} noValidate>
+                  {errorAlert}
+                  {codeField}
                   <Button type="submit" variant="primary" className="w-100" disabled={busy || joined || !code.trim()}>
                     {joined ? 'You’re in. Opening StudyFlow…' : busy ? 'Checking…' : 'Join StudyFlow'}
                   </Button>
@@ -124,14 +158,12 @@ export default function Invite() {
             </Card.Body>
           </Card>
 
-          <div className="text-center mt-4">
-            <p className="small text-muted mb-2">No code? You can still try StudyFlow on this device without an account.</p>
-            {account ? (
-              <button className="sf-guest-link" onClick={handleSignOut}>Sign out to use it as a guest →</button>
-            ) : (
-              <button className="sf-guest-link" onClick={() => navigate('/app')}>Continue as guest →</button>
-            )}
-          </div>
+          {!account && (
+            <div className="text-center mt-4">
+              <p className="small text-muted mb-2">Already a member?</p>
+              <Link to="/login" className="sf-guest-link">Sign in →</Link>
+            </div>
+          )}
         </div>
       </Container>
     </main>
