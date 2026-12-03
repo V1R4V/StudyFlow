@@ -15,6 +15,7 @@ import { subjectKey } from '../src/utils/plan.js';
 import { shiftDateStr } from '../src/utils/sessions.js';
 import { buildPrompt, historyFromJobs } from './prompt.mjs';
 import { runClaude } from './claude.mjs';
+import { runCodex } from './codex.mjs';
 import { checkJob, checkOwnerUid } from './guard.mjs';
 import { chatIdOf } from '../src/agent/chats.js';
 import { WORKER_VERSION, requestedModel } from '../src/agent/model.js';
@@ -72,10 +73,13 @@ async function propose(ref, jobId) {
   const snapshot = buildSnapshot({ subjects, sessions, planEntries, reminders, today, timeZone });
   // The model the student picked on the page, if it is one we offer; else the worker's default.
   const picked = requestedModel(job.model) || undefined;
-  const { proposal: raw, model } = await runClaude(buildPrompt({ message, history, snapshot }), { model: picked });
+  const prompt = buildPrompt({ message, history, snapshot });
+  const { proposal: raw, model } = picked?.startsWith('gpt-')
+    ? await runCodex(prompt, { model: picked })
+    : await runClaude(prompt, { model: picked });
   // Claude's answer is untrusted: narrow it to changes the app accepts.
   const draft = hardenProposal(raw, { subjectIds, today });
-  if (!draft.reply && draft.actions.length === 0) throw new Error('Claude returned an empty answer. Try again.');
+  if (!draft.reply && draft.actions.length === 0) throw new Error('The model returned an empty answer. Try again.');
   const draftJson = JSON.stringify(draft);
   if (draftJson.length > AGENT_LIMITS.MAX_DRAFT_CHARS) throw new Error('The answer was too long. Ask for less at once.');
   return { draftJson, count: draft.actions.length, dropped: draft.dropped, model };

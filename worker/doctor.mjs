@@ -135,5 +135,5 @@ else {
 
 console.log(`
 Restart the worker:  launchctl kickstart -k gui/$(id -u)/${LABEL}
-Keep the Mac awake:  the plist runs the worker under caffeinate, which stops idle sleep while it runs.
+ Keep the Mac awake:  configure the LaunchAgent to run under caffeinate to prevent idle sleep while it runs.
                      Closing the lid still sleeps a MacBook unless it is plugged in to power and a display.`);

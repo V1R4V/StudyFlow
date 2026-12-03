@@ -271,14 +271,15 @@ function Diagnose({ status, onClose }) {
       </div>
       <p className="sf-diagnose-body">{body}</p>
       {old && (
-        <p className="sf-diagnose-body">The Mac runs an older worker (version {status.version}). Pull the latest code and restart it to use the model picker and these checks.</p>
+        <p className="sf-diagnose-body">The Mac runs worker version {status.version}. Update and restart it to use the latest models.</p>
       )}
       {(!status.online || old) && (
         <ol className="sf-diagnose-steps">
           <li>On your Mac, in the StudyFlow folder, update and check:
-            <pre><code>git pull && cd worker && npm install && npm run doctor</code></pre>
+            <pre><code>cd worker && npm run doctor</code></pre>
             It says whether the worker is running, when the Mac last slept and why, whether the Google sign-in works, and which StudyFlow login the worker serves.
           </li>
+          <li>If the owner UID is missing or a placeholder, copy it from Firebase Console → Authentication → Users into the worker's LaunchAgent configuration.</li>
           <li>Restart the worker:
             <pre><code>launchctl kickstart -k gui/$(id -u)/com.studyflow.agent-worker</code></pre>
           </li>
@@ -440,6 +441,10 @@ function AgentChat({ user }) {
   async function send(text) {
     const trimmed = text.trim();
     if (!trimmed || sending || waiting || !uid) return;
+    if (oldWorker && model.startsWith('gpt-')) {
+      setError('Update and restart the Mac worker before using Codex models.');
+      return;
+    }
     if (trimmed.length > AGENT_LIMITS.MAX_USER_TEXT_CHARS) {
       setError(`Keep messages under ${AGENT_LIMITS.MAX_USER_TEXT_CHARS} characters.`);
       return;
@@ -450,8 +455,11 @@ function AgentChat({ user }) {
     try {
       await queueAgentJob(uid, { message: trimmed, timeZone, chatId: activeId, model });
       setInput('');
-    } catch {
-      setError('Your message could not be sent. Try again.');
+    } catch (err) {
+      setError(err?.code === 'permission-denied'
+        ? 'Your account cannot queue a request. Check that you are signed into the StudyFlow account served by your Mac worker.'
+        : err?.code === 'unavailable' ? 'StudyFlow cannot reach Firebase. Check your internet connection and try again.'
+          : 'Your message could not be sent. Check your connection and try again.');
     } finally {
       setSending(false);
     }
@@ -605,7 +613,7 @@ function AgentChat({ user }) {
 
           <div className="sf-agent-scroll" ref={scroll.boxRef} onScroll={scroll.onScroll} role="log" aria-label="Conversation with the agent">
             <div className="sf-agent-thread" ref={scroll.innerRef}>
-              {!loaded && <div className="sf-wait"><Spinner animation="border" size="sm" /> Loading your chats…</div>}
+              {!loaded && <div className="sf-wait" role="status"><Orb /> Loading your chats…</div>}
               {loaded && ordered.length === 0 && (
                 <div className="sf-agent-empty">
                   <Orb size="lg" />
@@ -636,8 +644,10 @@ function AgentChat({ user }) {
                     {job.status === 'error' && (
                       <div className="sf-msg-error" role="alert">
                         <span>{job.error || 'The request failed.'}</span>
-                        <Button size="sm" variant="outline-secondary" disabled={waiting}
-                          onClick={() => retryAgentJob(uid, job.id).catch(() => setError('Could not resend that message.'))}>Try again</Button>
+                        <Button size="sm" variant="outline-secondary" disabled={waiting || sending}
+                          onClick={() => job.error?.includes('waited too long')
+                            ? send(job.message)
+                            : retryAgentJob(uid, job.id).catch(() => setError('Could not resend that message. Check your connection and try again.'))}>Try again</Button>
                       </div>
                     )}
 
@@ -677,12 +687,14 @@ function AgentChat({ user }) {
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }}
                 aria-label="Message the agent" className="sf-composer-input" />
               <div className="sf-composer-bar">
-                <label className="sf-model" title={oldWorker ? 'Update the worker on your Mac to use this' : 'Which Claude model answers'}>
+                <label className="sf-model" title={oldWorker ? 'Update the worker on your Mac to use this' : 'Choose the model that answers'}>
                   <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M10 2.5l1.9 4.6 4.6 1.9-4.6 1.9L10 15.5l-1.9-4.6L3.5 9l4.6-1.9z" />
                   </svg>
                   <select value={model} onChange={e => pickModel(e.target.value)} aria-label="Model">
-                    {MODEL_CHOICES.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+                    <option value="">Default</option>
+                    <optgroup label="Claude">{MODEL_CHOICES.filter(choice => choice.id && !choice.id.startsWith('gpt-')).map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</optgroup>
+                    <optgroup label="Codex">{MODEL_CHOICES.filter(choice => choice.id.startsWith('gpt-')).map(choice => <option key={choice.id} value={choice.id}>{choice.label.replace('Codex · ', '')}</option>)}</optgroup>
                   </select>
                 </label>
                 {oldWorker && model && <span className="sf-composer-note">Needs the updated Mac worker</span>}

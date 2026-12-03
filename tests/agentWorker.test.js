@@ -3,6 +3,19 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { claudeArgs, childEnv, runClaude, parseClaudeOutput, explainFailure, modelOf } from '../worker/claude.mjs';
+import { codexArgs, codexSchema, parseCodexOutput } from '../worker/codex.mjs';
+
+test('Codex uses a constrained non-interactive session and parses its proposal', () => {
+  const args = codexArgs({ model: 'gpt-5.3-codex', schemaPath: '/tmp/schema.json', outputPath: '/tmp/result.json' });
+  assert.ok(args.includes('--ignore-user-config'));
+  assert.ok(args.includes('shell_tool'));
+  assert.ok(args.includes('--output-schema'));
+  assert.deepEqual(parseCodexOutput('{"reply":"Hello","actions":[]}'), { reply: 'Hello', actions: [] });
+  const input = codexSchema().properties.actions.items.anyOf[0].properties.input;
+  assert.deepEqual(input.required.sort(), Object.keys(input.properties).sort());
+  assert.deepEqual(parseCodexOutput('{"reply":"OK","actions":[{"tool":"create_subject","input":{"name":"Math","color":null}}]}').actions[0].input, { name: 'Math' });
+  assert.throws(() => parseCodexOutput('bad'), /unreadable/);
+});
 import { checkJob, checkOwnerUid, MAX_JOB_AGE_MS } from '../worker/guard.mjs';
 import { buildPrompt, historyFromJobs, MAX_PROMPT_CHARS, SYSTEM_PROMPT } from '../worker/prompt.mjs';
 import { buildSnapshot, todayIn } from '../src/agent/snapshot.js';
@@ -112,6 +125,7 @@ test('jobs are checked before a Claude run', () => {
 });
 
 test('the worker refuses to start without a plausible owner uid', () => {
+  assert.throws(() => checkOwnerUid('GMAIL_UID'), /still a placeholder/);
   assert.equal(checkOwnerUid('AbCdEf0123456789xyz'), 'AbCdEf0123456789xyz');
   for (const bad of [undefined, '', 'short', '../other', 'uid/with/slash', 'a'.repeat(200)]) assert.throws(() => checkOwnerUid(bad));
 });

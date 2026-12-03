@@ -168,7 +168,7 @@ The **Agent** page lets you ask Claude to plan your week, set goals, log study y
 
    The plist runs the worker under `caffeinate -i`, so the Mac doesn't idle-sleep while it runs. Closing the lid on battery still puts it to sleep.
 
-Optional worker variables: `STUDYFLOW_CLAUDE_MODEL` (the default model alias, such as `sonnet`) and `STUDYFLOW_CLAUDE_BIN` (full path to `claude`). The model menu in the chat picks Opus, Sonnet, Haiku or Fable for one request; Default uses `STUDYFLOW_CLAUDE_MODEL`. Requests run on your Claude plan's usage. If your Mac is asleep, messages wait, and anything older than 6 hours is turned down so it isn't planned against a stale date.
+Optional worker variables: `STUDYFLOW_CLAUDE_MODEL` (the default model alias, such as `sonnet`), `STUDYFLOW_CLAUDE_BIN` (full path to `claude`), and `STUDYFLOW_CODEX_BIN` (full path to `codex`). The model menu offers Claude and Codex models; Default uses `STUDYFLOW_CLAUDE_MODEL`. Codex requires the Codex CLI and a signed-in account (`codex login`), and runs using that account's model access and usage. The selected model receives the same study snapshot and returns changes for your review. If your Mac is asleep, messages wait, and anything older than 6 hours is turned down so it isn't planned against a stale date.
 
 **When the page says "Mac offline".** The worker checks in every 30 seconds; after 2 minutes without a check-in the page shows offline, with the time it was last seen. That means the Mac was asleep or the worker wasn't running. On the Mac:
 

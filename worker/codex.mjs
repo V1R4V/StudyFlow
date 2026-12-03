@@ -1,0 +1,72 @@
+// Run Codex without user configuration or tools, in an empty temporary directory.
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { proposalSchema } from '../src/agent/toolSchemas.js';
+import { SYSTEM_PROMPT } from './prompt.mjs';
+import { childEnv, TIMEOUT_MS } from './claude.mjs';
+
+export function codexArgs({ model, schemaPath, outputPath }) {
+  if (!/^gpt-[a-z0-9.-]{1,48}$/.test(model)) throw new Error('Invalid Codex model.');
+  return ['exec', '--ignore-user-config', '--ephemeral', '--skip-git-repo-check',
+    '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'unified_exec',
+    '--disable', 'apps', '--disable', 'plugins', '--disable', 'view_image', '--disable', 'browser_use', '--disable', 'computer_use', '-c', 'web_search="disabled"',
+    '--model', model, '--output-schema', schemaPath, '--output-last-message', outputPath, '-'];
+}
+
+export function parseCodexOutput(text) {
+  try {
+    const value = JSON.parse(text);
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      if (Array.isArray(value.actions)) for (const action of value.actions) {
+        if (action?.input && typeof action.input === 'object') for (const key of Object.keys(action.input)) if (action.input[key] === null) delete action.input[key];
+      }
+      return value;
+    }
+  } catch { /* handled below */ }
+  throw new Error('Codex returned an unreadable response. Try again.');
+}
+
+export function codexSchema() {
+  const schema = proposalSchema();
+  for (const variant of schema.properties.actions.items.anyOf) {
+    const input = variant.properties.input;
+    const required = new Set(input.required);
+    for (const [key, field] of Object.entries(input.properties)) {
+      if (!required.has(key)) input.properties[key] = { anyOf: [field, { type: 'null' }] };
+    }
+    input.required = Object.keys(input.properties);
+  }
+  return schema;
+}
+
+export async function runCodex(prompt, { model, env = process.env, timeoutMs = TIMEOUT_MS } = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'studyflow-codex-'));
+  const schemaPath = join(dir, 'schema.json');
+  const outputPath = join(dir, 'answer.json');
+  try {
+    await writeFile(schemaPath, JSON.stringify(codexSchema()));
+    const args = codexArgs({ model, schemaPath, outputPath });
+    await new Promise((resolve, reject) => {
+      const child = spawn(env.STUDYFLOW_CODEX_BIN || 'codex', args, { cwd: dir, env: { ...childEnv(env), ...(env.CODEX_HOME ? { CODEX_HOME: env.CODEX_HOME } : {}) }, stdio: ['pipe', 'ignore', 'pipe'] });
+      let diagnostic = '';
+      let done = false;
+      const finish = error => { if (done) return; done = true; clearTimeout(timer); error ? reject(error) : resolve(); };
+      const timer = setTimeout(() => { child.kill('SIGTERM'); setTimeout(() => child.kill('SIGKILL'), 10000).unref(); finish(new Error('Codex took too long. Try a smaller request.')); }, timeoutMs);
+      child.stderr.on('data', chunk => { diagnostic = (diagnostic + chunk).slice(-16000); });
+      child.on('error', error => finish(new Error(error.code === 'ENOENT' ? 'Codex was not found on your Mac. Install Codex or set STUDYFLOW_CODEX_BIN.' : 'Codex could not start on your Mac.')));
+      child.on('close', code => {
+        if (code === 0) return finish();
+        const message = /log.?in|sign.?in|unauthori|authenticat|credentials/i.test(diagnostic) ? 'Codex sign-in needs attention on your Mac. Run codex login.'
+          : /usage limit|rate limit|too many requests/i.test(diagnostic) ? 'Codex usage limit reached. Pick another model or try again later.'
+          : /model.*(not found|not available|unsupported|access)/i.test(diagnostic) ? 'This Codex model is not available to your account.'
+          : 'Codex could not finish. Check that Codex is up to date and signed in on your Mac.';
+        finish(new Error(message));
+      });
+      child.stdin.on('error', () => {});
+      child.stdin.end(`${SYSTEM_PROMPT}\n\nStudent data:\n${prompt}`);
+    });
+    return { proposal: parseCodexOutput(await readFile(outputPath, 'utf8')), model };
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}

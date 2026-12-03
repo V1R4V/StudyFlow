@@ -27,6 +27,9 @@ export function checkJob(job, now = Date.now()) {
 
 // Owner uid from the environment: Firebase uids are short and alphanumeric.
 export function checkOwnerUid(uid) {
+  if (typeof uid === 'string' && /^(?:GMAIL_UID|REPLACE_.*|your-firebase-uid)$/i.test(uid)) {
+    throw new Error('STUDYFLOW_OWNER_UID is still a placeholder. Copy your UID from Firebase Console → Authentication → Users into the worker LaunchAgent, then restart it.');
+  }
   if (typeof uid !== 'string' || !/^[A-Za-z0-9]{10,128}$/.test(uid)) {
     throw new Error('Set STUDYFLOW_OWNER_UID to your Firebase uid.');
   }
