@@ -9,6 +9,10 @@ const exec = promisify(execFile);
 // so a token request that takes this long counts as failed.
 export const GCLOUD_TIMEOUT_MS = 20_000;
 
+// School and work accounts often have a policy that makes Google ask for the
+// password again every so often. gcloud then refuses to give a token without a person.
+const REAUTH = /reauthenticat|cannot prompt|invalid_grant|invalid_rapt|rapt_required/i;
+
 export async function gcloudToken(account, { run = exec } = {}) {
   try {
     const { stdout } = await run('gcloud', ['auth', 'print-access-token', `--account=${account}`], { timeout: GCLOUD_TIMEOUT_MS });
@@ -17,9 +21,13 @@ export async function gcloudToken(account, { run = exec } = {}) {
     return token;
   } catch (error) {
     // Only a fixed message: gcloud's own output could hold account details.
+    const said = `${error?.stderr || ''} ${error?.message || ''}`;
     const cause = error?.code === 'ENOENT' ? 'gcloud is not on PATH'
       : error?.killed || error?.signal ? 'gcloud did not answer (its sign-in may need you)'
-        : 'gcloud could not give a token';
-    throw new Error(`Google sign-in failed: ${cause}. Run: gcloud auth login ${account}`);
+        : REAUTH.test(said) ? 'Google wants this account to sign in again, which a background worker cannot do'
+          : 'gcloud could not give a token';
+    const failure = new Error(`Google sign-in failed: ${cause}. Run: gcloud auth login ${account}`);
+    failure.reauth = REAUTH.test(said);
+    throw failure;
   }
 }

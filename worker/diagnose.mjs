@@ -74,8 +74,9 @@ export function judgeStatus(status, now = Date.now()) {
 
 // The one most likely reason the worker is not checking in, from what doctor
 // found while the Mac is awake (doctor itself runs, so sleep is not the cause now).
-export function explainOffline({ statusOk, launchd, reportsError = false }) {
+export function explainOffline({ statusOk, launchd, reportsError = false, signInFailed = false }) {
   if (statusOk) return null;
+  if (signInFailed && launchd?.state === 'running') return "The worker runs, but it can't sign in to Google, so its check-ins never reach Firestore. Fix the Google sign-in line above, then restart the worker.";
   if (reportsError) return 'The worker runs and checks in, but it reports the error shown above.';
   if (!launchd?.loaded) return 'The worker is not set up to run in the background (launchd does not know it), so it stops when its terminal closes, the Mac restarts or you log out. Follow README step 5.';
   if (launchd.state !== 'running') return `launchd has the worker but it is not running (state ${launchd.state || 'unknown'}, last exit ${launchd.lastExit || 'unknown'}). The log below says why it stopped.`;
@@ -90,3 +91,23 @@ export function describeSleep(pm, locale) {
   const woke = pm.wake && pm.wake.at > pm.sleep.at ? `, woke ${when(pm.wake.at)}${pm.wake.kind === 'DarkWake' ? ' (dark wake, screen off)' : ''}` : '';
   return `Last sleep ${when(pm.sleep.at)} (${pm.sleep.reason})${woke}.`;
 }
+
+// The email of the StudyFlow login the worker serves, from an Identity Toolkit
+// accounts:lookup answer, or null.
+export function ownerEmail(answer, uid) {
+  const user = (answer?.users || []).find(u => u.localId === uid);
+  return user?.email || null;
+}
+
+// School and work Google accounts often force a fresh password every so often,
+// which a background worker can't give.
+export const looksLikeSchoolOrWork = email => /@[^@]+\.(edu|ac\.[a-z]{2})$/i.test(String(email || ''));
+
+export function accountAdvice({ account, reauth }) {
+  if (!reauth && !looksLikeSchoolOrWork(account)) return null;
+  return `${account} ${reauth ? 'needs a fresh sign-in' : 'is a school or work account'}. Such accounts often make Google ask for the password again, and a background worker can't type it, so check-ins stop. Use a personal Google account that can open the Firebase project: run gcloud auth login with it, put it in STUDYFLOW_GOOGLE_ACCOUNT, and restart the worker.`;
+}
+
+// The worker before version 2 logged gcloud's raw "Command failed" error. Seeing
+// it in the newest log lines means the running worker is older than this code.
+export const logShowsOldWorker = text => /Command failed: gcloud auth print-access-token/.test(String(text || '').split('\n').slice(-3).join('\n'));

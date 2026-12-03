@@ -97,7 +97,7 @@ The **Agent** page lets you ask Claude to plan your week, set goals, log study y
 
 **Set it up on your Mac**
 
-1. Install Node.js 22+, Claude Code and the Google Cloud CLI. Run `claude update`, then `claude` once and sign in with your Claude account. Run `gcloud auth login` with the Google account that owns the Firebase project.
+1. Install Node.js 22+, Claude Code and the Google Cloud CLI. Run `claude update`, then `claude` once and sign in with your Claude account. Run `gcloud auth login` with a personal Google account that can open the Firebase project. Avoid a school or work account: those often make Google ask for the password again, and a background worker can't type it, so it stops checking in.
 2. Clone this repo on the Mac, then install the worker's packages:
 
    ```bash
@@ -106,7 +106,7 @@ The **Agent** page lets you ask Claude to plan your week, set goals, log study y
    ```
 
 3. Deploy the Firestore rules from this branch: `firebase deploy --only firestore:rules`.
-4. Try the worker in a terminal (your uid is under Firebase console > Authentication > Users):
+4. Try the worker in a terminal. The uid is the one for the account you sign in to StudyFlow with (Firebase console > Authentication > Users); `STUDYFLOW_GOOGLE_ACCOUNT` is the account you used for `gcloud auth login`. They can differ.
 
    ```bash
    STUDYFLOW_OWNER_UID=your-firebase-uid \
@@ -134,7 +134,18 @@ Optional worker variables: `STUDYFLOW_CLAUDE_MODEL` (the default model alias, su
 cd StudyFlow && git pull && cd worker && npm install && npm run doctor
 ```
 
-`npm run doctor` only reads. It says whether launchd runs the worker and how it last exited, when the Mac last slept and why, whether the Google sign-in answers, when the worker last checked in, and how many messages wait. Restart the worker with `launchctl kickstart -k gui/$(id -u)/com.studyflow.agent-worker`. After a `git pull` that changes the plist, copy it again and run `launchctl bootout` then `launchctl bootstrap` as in step 5.
+`npm run doctor` only reads. It says whether launchd runs the worker and how it last exited, when the Mac last slept and why, whether the Google sign-in answers, which StudyFlow login the worker serves, when the worker last checked in, and how many messages wait.
+
+To switch the Google account or the StudyFlow login the worker uses, change the values in the installed plist and reload it:
+
+```bash
+gcloud auth login you@gmail.com
+PLIST=~/Library/LaunchAgents/com.studyflow.agent-worker.plist
+plutil -replace EnvironmentVariables.STUDYFLOW_GOOGLE_ACCOUNT -string you@gmail.com "$PLIST"
+plutil -replace EnvironmentVariables.STUDYFLOW_OWNER_UID -string your-firebase-uid "$PLIST"
+launchctl bootout gui/$(id -u)/com.studyflow.agent-worker; launchctl bootstrap gui/$(id -u) "$PLIST"
+cd StudyFlow/worker && npm run doctor
+``` Restart the worker with `launchctl kickstart -k gui/$(id -u)/com.studyflow.agent-worker`. After a `git pull` that changes the plist, copy it again and run `launchctl bootout` then `launchctl bootstrap` as in step 5.
 
 ## Technology
 

@@ -11,7 +11,10 @@ import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { checkOwnerUid } from './guard.mjs';
 import { connect, gcloudToken } from './firestore.mjs';
-import { LABEL, judgeStatus, parseLaunchctl, parsePmset, parsePmsetLog, explainOffline, describeSleep } from './diagnose.mjs';
+import {
+  LABEL, accountAdvice, describeSleep, explainOffline, judgeStatus, logShowsOldWorker, ownerEmail,
+  parseLaunchctl, parsePmset, parsePmsetLog,
+} from './diagnose.mjs';
 
 const exec = promisify(execFile);
 const run = async (cmd, args, timeout = 15_000) => {
@@ -32,6 +35,27 @@ async function settings() {
     }
   }
   return env;
+}
+
+// Which StudyFlow login the owner uid belongs to, so a uid copied from the
+// wrong account shows up here. Needs the Google account to manage the
+// project's sign-ins; if it can't, the line says so and nothing else depends on it.
+async function showOwner({ token, uid, projectId, account }) {
+  try {
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/accounts:lookup`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'x-goog-user-project': projectId },
+      body: JSON.stringify({ localId: [uid] }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) { line(null, `Couldn't look up which StudyFlow login the owner uid is (HTTP ${res.status}). Check it in Firebase console > Authentication > Users.`); return; }
+    const email = ownerEmail(await res.json(), uid);
+    if (!email) { line(false, 'No StudyFlow login has this owner uid in this Firebase project. Copy the uid again from Firebase console > Authentication > Users.'); return; }
+    line(true, `The worker serves the StudyFlow login ${email}. The Agent page shows only when you sign in to StudyFlow with it.`);
+    if (email.toLowerCase() !== String(account).toLowerCase()) line(null, `Google sign-in uses ${account} and the StudyFlow login is ${email}. That's fine if ${account} can open the Firebase project.`);
+  } catch {
+    line(null, "Couldn't look up which StudyFlow login the owner uid is. Check it in Firebase console > Authentication > Users.");
+  }
 }
 
 console.log('StudyFlow agent doctor\n');
@@ -64,10 +88,24 @@ if (sleepText) line(null, sleepText);
 
 let statusOk = false;
 let reportsError = false;
+let token = null;
+let signInFailed = false;
 if (uid && account && projectId) {
+  let reauth = false;
   try {
-    await gcloudToken(account);
-    line(true, 'Google sign-in (gcloud) gives a token.');
+    token = await gcloudToken(account);
+    line(true, `Google sign-in (gcloud) as ${account} gives a token.`);
+  } catch (error) {
+    signInFailed = true;
+    reauth = !!error.reauth;
+    line(false, error.message);
+  }
+  const advice = accountAdvice({ account, reauth });
+  if (advice) line(null, advice);
+}
+if (token) {
+  await showOwner({ token, uid, projectId, account });
+  try {
     const db = connect({ account, projectId });
     const root = db.collection('studyflow_v1').doc(uid);
     const snap = await root.collection('agentStatus').doc('mac').get();
@@ -84,7 +122,7 @@ if (uid && account && projectId) {
   }
 }
 
-const verdict = explainOffline({ statusOk, launchd, reportsError });
+const verdict = explainOffline({ statusOk, launchd, reportsError, signInFailed });
 console.log(`\n${verdict ? `Why it's offline: ${verdict}` : 'The worker is online.'}`);
 
 const log = await readFile(logPath, 'utf8').catch(() => null);
@@ -92,6 +130,7 @@ if (log === null) console.log(`\nNo log at ${logPath} yet.`);
 else {
   const last = log.trim().split('\n').slice(-12).join('\n');
   console.log(`\nLast lines of ${logPath}:\n${last || '(empty)'}`);
+  if (logShowsOldWorker(log)) console.log('\nThose lines come from the old worker code. After git pull, restart it (command below) so it runs this version.');
 }
 
 console.log(`

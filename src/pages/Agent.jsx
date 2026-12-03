@@ -257,7 +257,7 @@ function Diagnose({ status, onClose }) {
   } else if (!status.fresh) {
     title = 'Your Mac worker has stopped checking in';
     body = when
-      ? <>Its last check-in was <strong>{when}</strong>. It checks in every 30 seconds while it runs, so since then the Mac has been asleep or the worker hasn't been running. Messages you send wait until it's back.</>
+      ? <>Its last check-in was <strong>{when}</strong>. It checks in every 30 seconds while it runs, so since then the Mac has been asleep, the worker hasn't been running, or its Google sign-in lapsed. Messages you send wait until it's back.</>
       : <>It has never checked in.</>;
   } else {
     title = status.busy ? 'Your Mac is answering a request' : 'Your Mac worker is online';
@@ -277,7 +277,7 @@ function Diagnose({ status, onClose }) {
         <ol className="sf-diagnose-steps">
           <li>On your Mac, in the StudyFlow folder, update and check:
             <pre><code>git pull && cd worker && npm install && npm run doctor</code></pre>
-            It says whether the worker is running, when the Mac last slept and why, and whether a sign-in needs you.
+            It says whether the worker is running, when the Mac last slept and why, whether the Google sign-in works, and which StudyFlow login the worker serves.
           </li>
           <li>Restart the worker:
             <pre><code>launchctl kickstart -k gui/$(id -u)/com.studyflow.agent-worker</code></pre>
