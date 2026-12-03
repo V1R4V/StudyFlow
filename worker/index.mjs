@@ -21,6 +21,10 @@ import { chatIdOf } from '../src/agent/chats.js';
 import { WORKER_VERSION, requestedModel } from '../src/agent/model.js';
 import { connect } from './firestore.mjs';
 import { workerProblem } from './guard.mjs';
+import { readCanvasPlanner } from './canvas.mjs';
+import { readFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 
 const VERSION = WORKER_VERSION;
 const POLL_MS = 30_000;
@@ -71,6 +75,12 @@ async function propose(ref, jobId) {
   const subjectName = id => names.get(id) || 'a subject';
   const history = historyFromJobs(recent.docs.map(d => ({ id: d.id, data: d.data() })), jobId, { subjectIds, subjectName, today, chatId: chatIdOf(job) });
   const snapshot = buildSnapshot({ subjects, sessions, planEntries, reminders, today, timeZone });
+  const settings = (await root.get()).data();
+  if (settings?.agentCanvasEnabled === true) {
+    const token = await readFile(join(homedir(), '.config', 'studyflow', 'canvas-token'), 'utf8').catch(() => '');
+    if (!token.trim()) throw new Error('Canvas is enabled, but its access token is missing on your Mac. Open Settings for setup.');
+    snapshot.canvas = await readCanvasPlanner({ token: token.trim(), today });
+  }
   // The model the student picked on the page, if it is one we offer; else the worker's default.
   const picked = requestedModel(job.model) || undefined;
   const prompt = buildPrompt({ message, history, snapshot });

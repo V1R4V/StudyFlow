@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Card, Container } from 'react-bootstrap';
 import { Select, SegmentedControl } from '@mantine/core';
 import { useTimeZone } from '../hooks/useTimeZone';
@@ -7,6 +7,8 @@ import { useTheme } from '../context/ThemeContext';
 import Icon from '../components/Icon';
 import { useAuthContext } from '../context/AuthContext';
 import { calendarConnected, connectCalendar, disconnectCalendar } from '../agent/calendarConnection';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { db } from '../services/firebase';
 
 // Loaded only for admins.
 const InviteAdmin = lazy(() => import('../components/InviteAdmin'));
@@ -18,6 +20,16 @@ export default function Settings() {
   const [calendarOn, setCalendarOn] = useState(() => calendarConnected(user?.uid));
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarError, setCalendarError] = useState('');
+  const [canvasOn, setCanvasOn] = useState(false);
+  const [canvasError, setCanvasError] = useState('');
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    return onSnapshot(doc(db, 'studyflow_v1', user.uid), snap => setCanvasOn(snap.data()?.agentCanvasEnabled === true), () => setCanvasError('Could not load Canvas settings.'));
+  }, [user?.uid]);
+  async function toggleCanvas() {
+    try { await setDoc(doc(db, 'studyflow_v1', user.uid), { agentCanvasEnabled: !canvasOn }, { merge: true }); setCanvasError(''); }
+    catch { setCanvasError('Could not save the Canvas setting. Try again.'); }
+  }
   async function toggleCalendar() {
     if (calendarOn) { disconnectCalendar(); setCalendarOn(false); setCalendarError(''); return; }
     setCalendarBusy(true); setCalendarError('');
@@ -48,6 +60,16 @@ export default function Settings() {
           {saveError && <p role="alert" className="text-danger small mt-2">{saveError}</p>}
           <p className="small text-muted mt-3 mb-2" role="status">Session times are shown in <strong>{timeZone.replaceAll('_', ' ')}</strong>.</p>
           <p className="small text-muted mb-0">Applies to session review, history and hourly statistics. Your recorded instants and focused time stay the same. Study dates, plans and reminders follow your device time zone.</p>
+        </Card.Body>
+      </Card>
+      <Card className="mb-4">
+        <Card.Header>Canvas LMS · UW–Madison</Card.Header>
+        <Card.Body>
+          <p>Let the Mac worker read upcoming Canvas assignments and include them in the information sent to your chosen model. The Agent cannot make changes in Canvas.</p>
+          <button type="button" className="btn btn-outline-primary" onClick={toggleCanvas} disabled={!user} aria-pressed={canvasOn}>{canvasOn ? 'Turn Canvas off' : 'Turn Canvas on'}</button>
+          <p className="small text-muted mt-2 mb-0">{canvasOn ? 'On' : 'Off'} · Requires a Canvas access token saved on your Mac at <code>~/.config/studyflow/canvas-token</code>. Keep this token private; do not paste it into chat.</p>
+          <p className="small text-muted mt-2 mb-0">Create a token in Canvas under Account → Settings → Approved Integrations. See the StudyFlow README for the Mac setup command.</p>
+          {canvasError && <p role="alert" className="small text-danger mt-2 mb-0">{canvasError}</p>}
         </Card.Body>
       </Card>
       <Card>

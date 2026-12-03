@@ -170,6 +170,20 @@ The **Agent** page lets you ask Claude to plan your week, set goals, log study y
 
 Optional worker variables: `STUDYFLOW_CLAUDE_MODEL` (the default model alias, such as `sonnet`), `STUDYFLOW_CLAUDE_BIN` (full path to `claude`), and `STUDYFLOW_CODEX_BIN` (full path to `codex`). The model menu offers Claude and Codex models; Default uses `STUDYFLOW_CLAUDE_MODEL`. Codex requires the Codex CLI and a signed-in account (`codex login`), and runs using that account's model access and usage. The selected model receives the same study snapshot and returns changes for your review. If your Mac is asleep, messages wait, and anything older than 6 hours is turned down so it isn't planned against a stale date.
 
+**Optional connections.** In Settings, connect Google Calendar and allow its requested access. The connection lasts for the current browser session; reconnect after a refresh or when access expires. Calendar events appear as proposed changes and are created only when applied. Explicit start and end times are required.
+
+Canvas integration currently supports UW–Madison (`canvas.wisc.edu`) and reads upcoming assignments only. Turn it on in Settings, then create a Canvas access token in Canvas Account → Settings → Approved Integrations. On the worker Mac, run the following in zsh and paste the token when prompted. The prompt does not echo it; do not paste the token into chat. The token remains in a private local file, not in Firestore or the model prompt. Assignment titles, course names and due dates are sent to the selected model while the integration is on.
+
+```zsh
+mkdir -p ~/.config/studyflow
+umask 077
+read -s 'studyflow_canvas_token?Canvas access token: '
+printf '%s' "$studyflow_canvas_token" > ~/.config/studyflow/canvas-token
+unset studyflow_canvas_token
+```
+
+Turn Canvas off in Settings to stop including Canvas assignments. Removing the local file and revoking the token in Canvas disconnects the Mac completely. Campus policies may restrict creating tokens.
+
 **When the page says "Mac offline".** The worker checks in every 30 seconds; after 2 minutes without a check-in the page shows offline, with the time it was last seen. That means the Mac was asleep or the worker wasn't running. On the Mac:
 
 ```bash
