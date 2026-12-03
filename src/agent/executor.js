@@ -5,6 +5,7 @@
 import { AGENT_LIMITS, validateToolInput, isWriteTool } from './toolSchemas.js';
 import { subjectKey, weekStartStr, plannedHoursFor, loggedHoursFor } from '../utils/plan.js';
 import { getSessionMinutes, shiftDateStr } from '../utils/sessions.js';
+import { isDuplicateReminder } from './sources.js';
 
 const L = AGENT_LIMITS;
 const round2 = n => Math.round(n * 100) / 100;
@@ -168,9 +169,10 @@ export function createToolExecutor(getState, { settle = () => new Promise(r => s
       return { saved: true, subject: subject.name, date, minutes };
     },
 
-    async create_reminder({ title, due_date, due_time, priority, subject_id, note }) {
+    async create_reminder({ title, due_date, due_time, priority, subject_id, note, canvas_id }) {
       const state = requireUser();
       if (subject_id) findSubject(state, subject_id);
+      if (isDuplicateReminder(state.reminders, { title, due_date, canvas_id })) throw new ToolError('Already on your reminders.');
       const key = await state.addReminder({
         title,
         note: note || '',
@@ -178,6 +180,7 @@ export function createToolExecutor(getState, { settle = () => new Promise(r => s
         dueTime: due_time || null,
         priority: priority || 'none',
         subjectId: subject_id || null,
+        ...(canvas_id ? { source: 'canvas', sourceId: canvas_id } : {}),
       });
       if (!key) throw new ToolError('The reminder could not be saved.');
       return { saved: true, title, due_date: due_date || null };

@@ -18,7 +18,8 @@ export async function readCanvasPlanner({ token, today, fetch = globalThis.fetch
     if (!Array.isArray(data)) throw new Error('Canvas returned an unexpected response.');
     for (const item of data) {
       if (item?.plannable_type !== 'assignment' || !item.plannable?.title) continue;
-      items.push({ title: String(item.plannable.title).slice(0, 200), course: String(item.context_name || '').slice(0, 120), due_at: String(item.plannable_date || '').slice(0, 40) });
+      const id = String(item.plannable_id ?? item.plannable?.id ?? '');
+      items.push({ id: /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : '', title: String(item.plannable.title).slice(0, 200), course: String(item.context_name || '').slice(0, 120), due_at: String(item.plannable_date || '').slice(0, 40) });
     }
     const next = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get('link') || '')?.[1];
     url = next ? new URL(next) : null;

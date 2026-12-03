@@ -22,6 +22,7 @@ import { WORKER_VERSION, requestedModel } from '../src/agent/model.js';
 import { connect } from './firestore.mjs';
 import { workerProblem } from './guard.mjs';
 import { readCanvasPlanner } from './canvas.mjs';
+import { canvasForAgent, readCalendarContext } from '../src/agent/sources.js';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -79,8 +80,12 @@ async function propose(ref, jobId) {
   if (settings?.agentCanvasEnabled === true) {
     const token = await readFile(join(homedir(), '.config', 'studyflow', 'canvas-token'), 'utf8').catch(() => '');
     if (!token.trim()) throw new Error('Canvas is enabled, but its access token is missing on your Mac. Open Settings for setup.');
-    snapshot.canvas = await readCanvasPlanner({ token: token.trim(), today });
+    const planner = await readCanvasPlanner({ token: token.trim(), today });
+    snapshot.canvas = { items: canvasForAgent(planner.items, reminders, timeZone), truncated: planner.truncated };
   }
+  // Calendar events the page attached (only while Calendar is connected in that tab).
+  const calendar = readCalendarContext(job.context?.calendar);
+  if (calendar) snapshot.calendar = calendar;
   // The model the student picked on the page, if it is one we offer; else the worker's default.
   const picked = requestedModel(job.model) || undefined;
   const prompt = buildPrompt({ message, history, snapshot });

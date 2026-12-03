@@ -304,10 +304,15 @@ service cloud.firestore {
         'completedAt',
         'snoozedUntil',
         'createdAt',
-        'updatedAt'
+        'updatedAt',
+        'source',
+        'sourceId'
       ])
       && (data.id is number || data.id is string)
       && isShortString(data.title, 200)
+      // A task copied from Canvas keeps that assignment's id.
+      && (!('source' in data) || data.source == 'canvas')
+      && (!('sourceId' in data) || data.sourceId == null || isShortString(data.sourceId, 128))
       && data.title.size() > 0
       && isOptionalString(data, 'note', 5000)
       && isNullableDate(data, 'dueDate')
@@ -352,8 +357,10 @@ service cloud.firestore {
       && isShortString(data.message, 4000)
       && data.message.size() > 0
       && data.context is map
-      && data.context.keys().hasOnly(['timeZone'])
+      && data.context.keys().hasOnly(['timeZone', 'calendar'])
       && isShortString(data.context.timeZone, 64)
+      // Calendar events attached as busy time (JSON, checked again by the worker).
+      && (!('calendar' in data.context) || isShortString(data.context.calendar, 8000))
       && isShortString(data.draftJson, 60000)
       && isShortString(data.resultsJson, 20000)
       && isShortString(data.error, 500)

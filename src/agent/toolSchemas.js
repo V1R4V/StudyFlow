@@ -146,6 +146,7 @@ export const AGENT_TOOLS = [
       priority: { type: 'string', enum: ['none', 'low', 'medium', 'high'] },
       subject_id: { type: 'string', pattern: ID_PATTERN },
       note: { type: 'string', maxLength: L.REMINDER_NOTE_MAX },
+      canvas_id: { type: 'string', pattern: ID_PATTERN, description: 'The Canvas assignment this reminder tracks (snapshot.canvas.items[].canvas_id). Leave out for anything else.' },
     }, ['title']),
   },
 ];

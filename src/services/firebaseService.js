@@ -1040,6 +1040,8 @@ export function normalizeReminder(raw) {
     completedAt: done ? toMillis(raw.completedAt) ?? Date.now() : null,
     snoozedUntil: Number.isFinite(raw.snoozedUntil) ? raw.snoozedUntil : null,
     createdAt: toMillis(raw.createdAt) ?? Date.now(),
+    // Where the task came from; only Canvas is marked (see src/agent/sources.js).
+    ...(raw.source === 'canvas' ? { source: 'canvas', sourceId: trimString(String(raw.sourceId ?? ''), 128) || null } : {}),
   };
 }
 

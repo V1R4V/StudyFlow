@@ -9,12 +9,14 @@ import { createToolExecutor } from '../agent/executor';
 import { AGENT_LIMITS } from '../agent/toolSchemas';
 import { describeAction, parseDraft, parseResults } from '../agent/proposal';
 import {
-  claimAction, deleteAgentChat, queueAgentJob, recordAction, retryAgentJob, watchAgentJobs,
+  claimActions, deleteAgentChat, queueAgentJob, recordActions, retryAgentJob, watchAgentJobs,
 } from '../agent/jobs';
 import { chatMatches, groupChats, newChatId, relativeTime } from '../agent/chats';
 import { MODEL_CHOICES, WORKER_VERSION, isAnsweredModel, modelLabel, requestedModel } from '../agent/model';
-import { createCalendarEvent } from '../agent/calendarConnection';
+import { calendarContext, createCalendarEvent } from '../agent/calendarConnection';
 import { localDateString } from '../utils/sessions';
+import { Link } from 'react-router-dom';
+import { IconCheck } from '../components/ReminderIcons';
 import '../styles/agent.css';
 
 const SUGGESTIONS = [
@@ -51,11 +53,7 @@ function present(action, subjectName) {
   const subject = subjectName(i.subject_id);
   switch (action.tool) {
     case 'create_reminder':
-      return {
-        title: i.title,
-        detail: [i.due_date && dayLabel(i.due_date), i.due_time && timeLabel(i.due_time),
-          i.priority && i.priority !== 'none' && `${i.priority} priority`, i.subject_id && subject].filter(Boolean).join(' · '),
-      };
+      return { title: i.title, detail: [i.due_date && dayLabel(i.due_date), i.due_time && timeLabel(i.due_time)].filter(Boolean).join(' · ') };
     case 'create_calendar_event':
       return { title: i.title, detail: `${dayLabel(i.date)} · ${timeLabel(i.start_time)}–${timeLabel(i.end_time)}` };
     case 'set_subject_goal':
@@ -92,7 +90,25 @@ function planRows(actions, subjectName) {
 // The changes Claude proposed for one request. Every change starts selected;
 // the student taps what they don't want and applies the rest in one go.
 // Unselected changes are skipped. Nothing runs without that press.
-function Proposal({ job, actions, results, working, anyWorking, subjectName, deselected, onToggle, onApply, onSkipAll }) {
+const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
+
+// A reminder's subject and priority as the same pills the Reminders page uses.
+function ReminderPills({ input, subjectOf }) {
+  const subject = input.subject_id ? subjectOf(input.subject_id) : null;
+  if (!subject && !PRIORITY_LABEL[input.priority]) return null;
+  return (
+    <span className="sf-rem-meta sf-item-pills">
+      {subject && (
+        <span className="sf-rem-subject" style={{ '--subject': subject.color || 'var(--primary)' }}>
+          <span className="sf-rem-dot" aria-hidden="true" />{subject.name}
+        </span>
+      )}
+      {PRIORITY_LABEL[input.priority] && <span className={`sf-rem-prio-pill is-${input.priority}`}>{PRIORITY_LABEL[input.priority]} priority</span>}
+    </span>
+  );
+}
+
+function Proposal({ job, actions, results, working, anyWorking, subjectName, subjectOf, deselected, onToggle, onApply, onSkipAll }) {
   const [expanded, setExpanded] = useState(false);
   const reviewing = job.status === 'review';
   const open = reviewing ? actions.filter(a => !results[a.id]) : [];
@@ -105,9 +121,11 @@ function Proposal({ job, actions, results, working, anyWorking, subjectName, des
     return acc;
   }, {});
 
+  // The tab's own outcome shows at once; Firestore's catches up a moment later.
   const stateOf = action => {
-    if (working[`${job.id}:${action.id}`]) return 'applying';
+    const local = working[`${job.id}:${action.id}`];
     const outcome = results[action.id]?.status;
+    if (local && (!outcome || outcome === 'applying')) return local;
     if (outcome) return outcome;
     return deselected.has(action.id) ? 'off' : 'on';
   };
@@ -185,11 +203,19 @@ function Proposal({ job, actions, results, working, anyWorking, subjectName, des
                 {editable ? (
                   <input type="checkbox" className="form-check-input sf-item-check" checked={state === 'on'} disabled={anyWorking}
                     onChange={() => onToggle(action.id)} aria-label={`Include: ${title}`} />
-                ) : <span className={`sf-item-mark is-${state}`} aria-hidden="true" />}
+                ) : (
+                  <span className={`sf-item-mark is-${state}`} aria-hidden="true">
+                    {state === 'done' && <IconCheck size={11} />}
+                  </span>
+                )}
                 <span className="sf-item-kind">{KIND_LABEL[action.tool] || 'Change'}</span>
                 <span className="sf-item-text">
-                  <span className="sf-item-title">{title}</span>
+                  <span className="sf-item-title">
+                    {title}
+                    {action.input.canvas_id && <span className="sf-rem-source" title="From Canvas">Canvas</span>}
+                  </span>
                   {(error || detail) && <span className="sf-item-detail">{error || detail}</span>}
+                  {action.tool === 'create_reminder' && <ReminderPills input={action.input} subjectOf={subjectOf} />}
                 </span>
                 {!editable && <span className={`sf-item-state is-${state}`}>{STATE_LABEL[state]}</span>}
               </li>
@@ -198,7 +224,9 @@ function Proposal({ job, actions, results, working, anyWorking, subjectName, des
         </ul>
       )}
 
-      {open.length > 0 && (
+      <ApplyStatus actions={actions} stateOf={stateOf} />
+
+      {open.length > 0 && !actions.some(a => stateOf(a) === 'applying') && (
         <footer className="sf-proposal-foot">
           <span className="sf-proposal-hint">{picked.length < open.length ? 'Unselected changes are skipped.' : 'Tap a change to leave it out.'}</span>
           <span className="sf-proposal-actions">
@@ -210,6 +238,26 @@ function Proposal({ job, actions, results, working, anyWorking, subjectName, des
         </footer>
       )}
     </section>
+  );
+}
+
+// Live progress while changes land, then where to find them.
+function ApplyStatus({ actions, stateOf }) {
+  const states = actions.map(stateOf);
+  const applying = states.filter(s => s === 'applying').length;
+  const done = states.filter(s => s === 'done').length;
+  const failed = states.filter(s => s === 'failed').length;
+  const reminders = actions.some((a, i) => a.tool === 'create_reminder' && states[i] === 'done');
+  if (!applying && !done && !failed) return null;
+  return (
+    <div className={`sf-apply-status${applying ? ' is-busy' : failed ? ' is-failed' : ' is-done'}`} role="status">
+      {applying ? <Spinner animation="border" size="sm" aria-hidden="true" /> : <span className="sf-apply-status-mark" aria-hidden="true">{failed ? '' : <IconCheck size={11} />}</span>}
+      <span>
+        {applying ? `Applying ${done + failed + 1} of ${done + failed + applying}…`
+          : `${done} applied${failed ? `, ${failed} failed` : ''}.`}
+      </span>
+      {!applying && reminders && <Link className="sf-apply-status-link" to="/app/reminders">Open Reminders</Link>}
+    </div>
   );
 }
 
@@ -375,7 +423,8 @@ function AgentChat({ user }) {
   const [loaded, setLoaded] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [working, setWorking] = useState({}); // `${jobId}:${actionId}` -> true while it runs
+  const [working, setWorking] = useState({}); // `${jobId}:${actionId}` -> 'applying' | 'done' | 'failed' in this tab
+  const applyingRef = useRef(false); // blocks a second click before React re-renders
   const [off, setOff] = useState({}); // jobId -> Set of action ids the student left out
   const [error, setError] = useState(null);
   const [picked, setPicked] = useState(null); // the chat the student opened; null = the latest
@@ -427,10 +476,8 @@ function AgentChat({ user }) {
   useLayoutEffect(() => { pin(); }, [activeId, pin]);
 
   const subjectIds = useMemo(() => study.subjects.map(s => String(s.firestoreId ?? s.id)), [study.subjects]);
-  const subjectName = useCallback(id => {
-    const subject = study.subjects.find(s => String(s.firestoreId ?? s.id) === id);
-    return subject ? subject.name : 'a subject';
-  }, [study.subjects]);
+  const subjectOf = useCallback(id => study.subjects.find(s => String(s.firestoreId ?? s.id) === id) || null, [study.subjects]);
+  const subjectName = useCallback(id => subjectOf(id)?.name || 'a subject', [subjectOf]);
 
   // The composer waits only for the chat on screen; another chat can already be answering.
   const waiting = ordered.some(job => job.status === 'queued' || job.status === 'processing');
@@ -456,7 +503,8 @@ function AgentChat({ user }) {
     setError(null);
     pin();
     try {
-      await queueAgentJob(uid, { message: trimmed, timeZone, chatId: activeId, model });
+      const calendar = await calendarContext(uid, timeZone);
+      await queueAgentJob(uid, { message: trimmed, timeZone, chatId: activeId, model, calendar });
       setInput('');
     } catch (err) {
       setError(err?.code === 'permission-denied'
@@ -468,45 +516,57 @@ function AgentChat({ user }) {
     }
   }
 
-  async function apply(job, action, allIds) {
-    const key = `${job.id}:${action.id}`;
-    setWorking(prev => ({ ...prev, [key]: true }));
-    try {
-      if (!(await claimAction(uid, job.id, action.id))) return;
-      let result;
-      if (action.tool === 'create_calendar_event') {
-        try { await createCalendarEvent(user, action.input, timeZone); result = { is_error: false }; }
-        catch (err) { result = { is_error: true, content: JSON.stringify({ error: err.message || 'The calendar event could not be saved.' }) }; }
-      } else result = await executor.run({ id: action.id, name: action.tool, input: action.input });
-      await recordAction(uid, job.id, action.id,
-        result.is_error ? { status: 'failed', error: errorOf(result) } : { status: 'done' }, allIds);
-    } catch {
-      setError('That change could not be recorded. Check the app before trying again.');
-    } finally {
-      setWorking(prev => { const next = { ...prev }; delete next[key]; return next; });
-    }
+  async function runAction(action) {
+    if (action.tool !== 'create_calendar_event') return executor.run({ id: action.id, name: action.tool, input: action.input });
+    try { await createCalendarEvent(user, action.input, timeZone); return { is_error: false }; }
+    catch (err) { return { is_error: true, content: JSON.stringify({ error: err.message || 'The calendar event could not be saved.' }) }; }
   }
 
-  async function skip(job, action, allIds) {
-    try { await recordAction(uid, job.id, action.id, { status: 'skipped' }, allIds); } catch { setError('Could not skip that change.'); }
+  function mark(jobId, ids, state) {
+    setWorking(prev => {
+      const next = { ...prev };
+      for (const id of ids) { if (state) next[`${jobId}:${id}`] = state; else delete next[`${jobId}:${id}`]; }
+      return next;
+    });
   }
 
-  // Applies the selected changes in order and skips the ones left out.
+  // Applies the selected changes in order and skips the ones left out. Every
+  // selected row shows "Applying" on the click itself, then flips as it lands;
+  // Firestore is written twice in all (claim, then record), not per change.
   async function applySelected(job, actions, results) {
+    if (applyingRef.current) return;
+    applyingRef.current = true;
     const allIds = actions.map(a => a.id);
     const leftOut = off[job.id] ?? NO_OFF;
-    for (const action of actions) {
-      if (results[action.id]) continue;
-      if (leftOut.has(action.id)) await skip(job, action, allIds);
-      else await apply(job, action, allIds);
+    const open = actions.filter(a => !results[a.id]);
+    const run = open.filter(a => !leftOut.has(a.id));
+    const runIds = run.map(a => a.id);
+    mark(job.id, runIds, 'applying');
+    try {
+      const claimed = new Set(await claimActions(uid, job.id, runIds, open.filter(a => leftOut.has(a.id)).map(a => a.id), allIds));
+      mark(job.id, runIds.filter(id => !claimed.has(id)), null);
+      const outcomes = {};
+      for (const action of run) {
+        if (!claimed.has(action.id)) continue;
+        const result = await runAction(action);
+        outcomes[action.id] = result.is_error ? { status: 'failed', error: errorOf(result) } : { status: 'done' };
+        mark(job.id, [action.id], outcomes[action.id].status);
+      }
+      if (Object.keys(outcomes).length) await recordActions(uid, job.id, outcomes, allIds);
+    } catch {
+      setError('Those changes could not be recorded. Check the app before trying again.');
+      setWorking(prev => Object.fromEntries(Object.entries(prev).filter(([, v]) => v !== 'applying')));
+    } finally {
+      applyingRef.current = false;
     }
   }
 
   async function skipAll(job, actions, results) {
-    const allIds = actions.map(a => a.id);
-    for (const action of actions) {
-      if (!results[action.id]) await skip(job, action, allIds);
-    }
+    if (applyingRef.current) return;
+    applyingRef.current = true;
+    try { await claimActions(uid, job.id, [], actions.filter(a => !results[a.id]).map(a => a.id), actions.map(a => a.id)); }
+    catch { setError('Could not skip those changes.'); }
+    finally { applyingRef.current = false; }
   }
 
   function toggle(jobId, actionId) {
@@ -550,7 +610,7 @@ function AgentChat({ user }) {
   }
 
   const today = localDateString();
-  const anyWorking = Object.keys(working).length > 0;
+  const anyWorking = Object.values(working).includes('applying');
   const shownChats = chats.filter(chat => chatMatches(chat, query));
   const activeChat = chats.find(chat => chat.id === activeId);
   const oldWorker = status.version < WORKER_VERSION;
@@ -652,7 +712,8 @@ function AgentChat({ user }) {
                     )}
                     {job.status === 'error' && (
                       <div className="sf-msg-error" role="alert">
-                        <span>{job.error || 'The request failed.'}</span>
+                        <Orb />
+                        <div className="sf-msg-error-copy"><strong>Couldn't complete that request</strong><span>{job.error || 'The request failed. Please try again.'}</span></div>
                         <Button size="sm" variant="outline-secondary" disabled={waiting || sending}
                           onClick={() => job.error?.includes('waited too long')
                             ? send(job.message)
@@ -667,7 +728,7 @@ function AgentChat({ user }) {
                           {draft.reply && <div className="sf-msg-agent-text">{draft.reply}</div>}
                           {actions.length > 0 && (
                             <Proposal job={job} actions={actions} results={results} working={working} anyWorking={anyWorking}
-                              subjectName={subjectName} deselected={off[job.id] ?? NO_OFF}
+                              subjectName={subjectName} subjectOf={subjectOf} deselected={off[job.id] ?? NO_OFF}
                               onToggle={actionId => toggle(job.id, actionId)}
                               onApply={() => applySelected(job, actions, results)}
                               onSkipAll={() => skipAll(job, actions, results)} />
