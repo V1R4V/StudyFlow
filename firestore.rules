@@ -6,8 +6,58 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // ── Invite gate ────────────────────────────────────────────────────────
+    // StudyFlow is invite-only. Signing in is open to anyone (Firebase Auth
+    // can't stop that), but an account reaches no data until it has a
+    // members/{uid} document. Only two things create one:
+    //   - the setup script (scripts/invites.mjs), with the project owner's own
+    //     Google login, for every account that existed before the gate, and
+    //   - redeeming a valid invite code, through the rules below.
+    // Admins (admins/{uid}, written only by the setup script) create and
+    // revoke codes and remove members.
+    function isMember() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/members/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return isSignedIn() && request.auth.uid == userId && isMember();
+    }
+
+    // A code is 20 characters from a 32-letter alphabet with no 0, 1, I or O
+    // (100 random bits). Only its SHA-256 is stored as the invite's id.
+    function isInviteCode(value) {
+      return value is string && value.matches('^[A-HJ-NP-Z2-9]{20}$');
+    }
+
+    function isCodeHash(value) {
+      return value is string && value.matches('^[0-9a-f]{64}$');
+    }
+
+    function inviteDoc(codeHash) {
+      return /databases/$(database)/documents/invites/$(codeHash);
+    }
+
+    // An invite that can still let someone in at this slot number.
+    function inviteOpenAt(codeHash, slot) {
+      return exists(inviteDoc(codeHash))
+        && get(inviteDoc(codeHash)).data.revoked == false
+        && slot <= get(inviteDoc(codeHash)).data.maxUses
+        && (get(inviteDoc(codeHash)).data.expiresAt == null
+          || get(inviteDoc(codeHash)).data.expiresAt > request.time);
+    }
+
+    function slotDoc(codeHash, slot) {
+      return /databases/$(database)/documents/inviteSlots/$(codeHash + '-' + string(slot));
+    }
+
+    function memberDoc(uid) {
+      return /databases/$(database)/documents/members/$(uid);
     }
 
     function isShortString(value, max) {
@@ -327,6 +377,98 @@ service cloud.firestore {
 
     function onlyChanges(keys) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // An invite code, stored under the SHA-256 of the code. Signed-in users
+    // may fetch one by its hash (which only someone holding the code can
+    // work out) to see whether it is still open; only admins can list them.
+    match /invites/{codeHash} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isCodeHash(codeHash)
+        && request.resource.data.keys().hasOnly(
+          ['label', 'maxUses', 'revoked', 'expiresAt', 'createdAt', 'createdBy'])
+        && request.resource.data.keys().hasAll(
+          ['label', 'maxUses', 'revoked', 'expiresAt', 'createdAt', 'createdBy'])
+        && isShortString(request.resource.data.label, 60)
+        && request.resource.data.maxUses is int
+        && request.resource.data.maxUses >= 1
+        && request.resource.data.maxUses <= 25
+        && request.resource.data.revoked == false
+        && (request.resource.data.expiresAt == null
+          || (request.resource.data.expiresAt is timestamp
+            && request.resource.data.expiresAt > request.time))
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      // Revoking is the only change, and it can't be undone.
+      allow update: if isAdmin()
+        && resource.data.revoked == false
+        && request.resource.data.revoked == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked']);
+      allow delete: if false;
+    }
+
+    // One document per use of a code: inviteSlots/{codeHash}-{n}, n from 1
+    // to maxUses. A slot can be created once and never changed, so two people
+    // racing for the last use can't both get it: the second write finds the
+    // slot already there and is refused. It is only ever written in the same
+    // commit that creates the redeemer's members document.
+    match /inviteSlots/{slotId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['codeHash', 'slot', 'uid', 'createdAt'])
+        && request.resource.data.keys().hasAll(['codeHash', 'slot', 'uid', 'createdAt'])
+        && isCodeHash(request.resource.data.codeHash)
+        && request.resource.data.slot is int
+        && request.resource.data.slot >= 1
+        && slotId == request.resource.data.codeHash + '-' + string(request.resource.data.slot)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && inviteOpenAt(request.resource.data.codeHash, request.resource.data.slot)
+        && !exists(memberDoc(request.auth.uid))
+        && existsAfter(memberDoc(request.auth.uid))
+        && getAfter(memberDoc(request.auth.uid)).data.codeHash == request.resource.data.codeHash
+        && getAfter(memberDoc(request.auth.uid)).data.slot == request.resource.data.slot;
+      allow update, delete: if false;
+    }
+
+    // Membership. Redeeming writes this and the slot together; the plain
+    // code must come with it so the rules can check it hashes to the invite
+    // (holding only the hash is not enough). The app blanks the code right
+    // after joining, so only its hash stays.
+    match /members/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['codeHash', 'slot', 'code', 'via', 'joinedAt'])
+        && request.resource.data.keys().hasAll(['codeHash', 'slot', 'code', 'via', 'joinedAt'])
+        && request.resource.data.via == 'invite'
+        && request.resource.data.joinedAt == request.time
+        && isInviteCode(request.resource.data.code)
+        && request.resource.data.codeHash
+          == hashing.sha256(request.resource.data.code).toHexString().lower()
+        && request.resource.data.slot is int
+        && request.resource.data.slot >= 1
+        && inviteOpenAt(request.resource.data.codeHash, request.resource.data.slot)
+        && !exists(slotDoc(request.resource.data.codeHash, request.resource.data.slot))
+        && existsAfter(slotDoc(request.resource.data.codeHash, request.resource.data.slot))
+        && getAfter(slotDoc(request.resource.data.codeHash, request.resource.data.slot)).data.uid == uid;
+      // The member may only blank the plain code; nothing else ever changes.
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['code'])
+        && request.resource.data.code == '';
+      // Admins can remove anyone but themselves, so they can't lock themselves out.
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // Written only by the setup script with the owner's Google login.
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
     }
 
     match /studyflow_v1/{userId} {

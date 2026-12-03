@@ -1,14 +1,19 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Card, Container } from 'react-bootstrap';
 import { Select, SegmentedControl } from '@mantine/core';
 import { useTimeZone } from '../hooks/useTimeZone';
 import { availableTimeZones, deviceTimeZone } from '../utils/timeZone';
 import { useTheme } from '../context/ThemeContext';
 import Icon from '../components/Icon';
+import { useAuthContext } from '../context/AuthContext';
+
+// Loaded only for admins.
+const InviteAdmin = lazy(() => import('../components/InviteAdmin'));
 
 export default function Settings() {
   const { preference, timeZone, setPreference } = useTimeZone();
   const { theme, toggleTheme } = useTheme();
+  const { isAdmin } = useAuthContext();
   const [saveError, setSaveError] = useState('');
   const zones = availableTimeZones();
   function changeTimeZone(value) {
@@ -43,6 +48,11 @@ export default function Settings() {
         </Card.Body>
       </Card>
       <p className="small text-muted mt-3">Preferences are saved automatically in this browser.</p>
+      {isAdmin && (
+        <Suspense fallback={null}>
+          <InviteAdmin />
+        </Suspense>
+      )}
     </Container>
   );
 }

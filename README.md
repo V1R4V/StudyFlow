@@ -74,7 +74,49 @@ Explore a day, a preset time range, or a custom window. See how your time is dis
 3. Choose a subject on the dashboard and start a timer.
 4. Save your session, then review your progress and adjust the next day's plan.
 
-Guest mode stores data in your browser. Sign in with Google or email and password to save your subjects, sessions, and plans in Firebase and access them across devices. The app supports light and dark themes and responsive layouts.
+Members sign in with Google or email and password to save your subjects, sessions, and plans in Firebase and access them across devices. The app supports light and dark themes and responsive layouts.
+
+## Invite-only access
+
+StudyFlow is invite-only. The landing page's buttons lead to `/invite`, and the app itself (`/app`) is
+for signed-in members only; guest mode is closed. Firebase Auth can't refuse a new Google or email
+sign-up without paid blocking functions, so an account that signs in without access is signed straight
+back out (after redeeming a code it brought, if it brought one) and lands on `/invite` with the reason.
+Whatever the app shows, an account reaches no cloud data until it joins with an invite code: the
+Firestore rules enforce this, so it holds for direct API calls too. Data a past guest left in their
+browser stays there and moves into their account when they join.
+
+- **Codes:** 20 letters and numbers (100 random bits), made in the browser and stored only as their
+  SHA-256. Each code has a number of uses (1 to 25) and an optional expiry. Every use claims its own
+  slot document, so two people can't share the last use.
+- **Joining:** the person enters their code on `/invite` (a link like `/invite?code=...` fills it in),
+  then signs in or creates an account; the code is redeemed the moment they're signed in.
+- **Admin:** the admin sees an **Invites** card in Settings: make a code (shown once), turn codes off,
+  and remove people. Removing someone cuts them off at once; their data is kept.
+- **Existing accounts keep working:** the setup script makes every account that exists today a member.
+
+### Switching it on (in this order)
+
+1. Make every existing account a member and yourself the admin. With the Google account that owns the
+   Firebase project signed in to gcloud:
+
+   ```bash
+   node scripts/invites.mjs setup --project <firebase-project-id> --account <your-google-account> --admin-email <the-email-you-sign-in-to-StudyFlow-with>
+   ```
+
+   Add `--dry-run` first to see the count without writing anything.
+2. Deploy the rules: `firebase deploy --only firestore:rules`
+The app works with either rules version: until step 2, signed-in accounts get in as before, so the
+code can go live before the rules do.
+
+`node scripts/invites.mjs check ...` counts accounts without access, and `node scripts/invites.mjs make ...`
+makes a code without opening the app.
+
+Tests that try to get past the gate run against the emulator:
+
+```bash
+firebase emulators:exec --only firestore,auth --project demo-studyflow-invites "npm test"
+```
 
 ## Agent (beta)
 

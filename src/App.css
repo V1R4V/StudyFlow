@@ -1088,6 +1088,8 @@
 }
 
 .sf-guest-link {
+  display: inline-block;
+  text-decoration: none;
   background: none;
   border: none;
   color: var(--text-light);

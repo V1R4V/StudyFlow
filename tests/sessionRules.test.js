@@ -25,6 +25,13 @@ test('session rules accept recorded/legacy sessions and reject invalid times and
     });
     return { status: response.status, body: await response.text() };
   }
+  // StudyFlow is invite-only: make the test account a member first, with
+  // admin access as the setup script would.
+  const member = await fetch(`http://${host}/v1/projects/${project}/databases/(default)/documents/members?documentId=${payload.sub}`, {
+    method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { via: { stringValue: 'grandfathered' } } }),
+  });
+  assert.equal(member.status, 200, await member.text());
   const timing = { startedAt: now - 120000, endedAt: now - 60000 };
   for (const data of [base, { ...base, ...timing }]) {
     const result = await write(data);

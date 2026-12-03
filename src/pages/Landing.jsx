@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Container, Row, Col, Button } from 'react-bootstrap';
 import heroImg from '../assets/hero.png';
 
@@ -146,7 +146,6 @@ const TESTIMONIALS = [
 ];
 
 export default function Landing() {
-  const navigate = useNavigate();
   const [scrolled, setScrolled] = useState(false);
 
   // SEO: set a descriptive title while on the marketing page, restore on leave.
@@ -184,8 +183,8 @@ export default function Landing() {
 
           <div className="sf-lnav-actions">
             <Link to="/login" className="sf-lnav-signin">Sign in</Link>
-            <Button as={Link} to="/login" variant="primary" className="sf-lnav-cta">
-              Get started
+            <Button as={Link} to="/invite" variant="primary" className="sf-lnav-cta">
+              Join
             </Button>
           </div>
         </Container>
@@ -209,19 +208,14 @@ export default function Landing() {
                   exactly how your hours add up.
                 </p>
                 <div className="sf-hero-cta">
-                  <Button as={Link} to="/login" variant="primary" size="lg" className="sf-btn-lg">
-                    Get started free
+                  <Button as={Link} to="/invite" variant="primary" size="lg" className="sf-btn-lg">
+                    Join with your invite
                   </Button>
-                  <Button
-                    variant="outline-primary"
-                    size="lg"
-                    className="sf-btn-lg"
-                    onClick={() => navigate('/app')}
-                  >
-                    Try it as a guest →
+                  <Button as={Link} to="/login" variant="outline-primary" size="lg" className="sf-btn-lg">
+                    Sign in →
                   </Button>
                 </div>
-                <p className="sf-hero-note">No credit card. Your data stays on your device until you sign in.</p>
+                <p className="sf-hero-note">StudyFlow is invite-only for now. You’ll need a code to join.</p>
               </Col>
 
               <Col lg={6}>
@@ -414,8 +408,8 @@ export default function Landing() {
                     <li><span aria-hidden="true"><IconCheck /></span>Full analytics dashboard</li>
                     <li><span aria-hidden="true"><IconCheck /></span>CSV import & export</li>
                   </ul>
-                  <Button as={Link} to="/login" variant="primary" className="w-100 sf-btn-lg">
-                    Get started free
+                  <Button as={Link} to="/invite" variant="primary" className="w-100 sf-btn-lg">
+                    Join with your invite
                   </Button>
                 </div>
               </Col>
@@ -447,18 +441,13 @@ export default function Landing() {
         <section className="sf-cta-band">
           <Container>
             <h2 className="sf-cta-title">Ready to do your deepest work?</h2>
-            <p className="sf-cta-sub">Join StudyFlow and make every study hour count.</p>
+            <p className="sf-cta-sub">StudyFlow is invite-only. Got a code? Join and make every study hour count.</p>
             <div className="sf-hero-cta sf-cta-buttons">
-              <Button as={Link} to="/login" variant="light" size="lg" className="sf-btn-lg sf-cta-primary">
-                Get started free
+              <Button as={Link} to="/invite" variant="light" size="lg" className="sf-btn-lg sf-cta-primary">
+                Join with your invite
               </Button>
-              <Button
-                variant="outline-light"
-                size="lg"
-                className="sf-btn-lg"
-                onClick={() => navigate('/app')}
-              >
-                Try it as a guest →
+              <Button as={Link} to="/login" variant="outline-light" size="lg" className="sf-btn-lg">
+                Sign in →
               </Button>
             </div>
           </Container>
@@ -486,11 +475,8 @@ export default function Landing() {
             </Col>
             <Col md={4} sm={6}>
               <div className="sf-lfooter-col-title">Get started</div>
-              <Link to="/login">Create account</Link>
+              <Link to="/invite">Join with an invite</Link>
               <Link to="/login">Sign in</Link>
-              <button className="sf-lfooter-linkbtn" onClick={() => navigate('/app')}>
-                Continue as guest
-              </button>
             </Col>
           </Row>
           <div className="sf-lfooter-bottom">

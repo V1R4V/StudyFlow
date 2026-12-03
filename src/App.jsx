@@ -8,6 +8,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { StudyDataProvider } from './context/StudyDataContext';
 import { RemindersProvider } from './context/RemindersContext';
 import Layout from './components/Layout';
+import { needsInvite } from './invites/gate';
 
 const Settings = lazy(() => import('./pages/Settings'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -20,6 +21,7 @@ const Agent = lazy(() => import('./pages/Agent'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const Login = lazy(() => import('./pages/Login'));
 const Landing = lazy(() => import('./pages/Landing'));
+const Invite = lazy(() => import('./pages/Invite'));
 
 // Logs a GA4 page_view on every client-side route change. GA4 only auto-logs
 // the initial load, so SPA navigations would otherwise be invisible. Must live
@@ -92,14 +94,17 @@ function RouteFallback() {
 // signed-in users share one consistent base path. Authenticated users hitting
 // "/" are sent straight to their dashboard.
 function AppRoutes() {
-  const { user } = useAuthContext();
+  const { user, account, membership } = useAuthContext();
   return (
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/invite" element={<Invite />} />
         <Route
           path="/"
-          element={user ? <Navigate to="/app" replace /> : <Landing />}
+          element={user ? <Navigate to="/app" replace />
+            : needsInvite(account, membership) ? <Navigate to="/invite" replace />
+              : <Landing />}
         />
         <Route path="/app" element={<Layout />}>
           <Route index element={<Dashboard />} />

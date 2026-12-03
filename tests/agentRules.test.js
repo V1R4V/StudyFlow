@@ -52,6 +52,11 @@ test('agent rules: only the owner, only once their worker exists, only allowed m
   const other = 'agentOtherUid0002';
   const me = token(owner);
 
+  // StudyFlow is invite-only: the owner is a member (as the setup script
+  // makes every existing account).
+  let m = await commit('owner', `members/${owner}`, { via: 'grandfathered' });
+  assert.equal(m.status, 200, m.body);
+
   // No worker yet: the owner can't queue anything.
   let r = await commit(me, `studyflow_v1/${owner}/agentJobs/j0`, newJob(), { stamps });
   assert.equal(r.status, 403, r.body);
