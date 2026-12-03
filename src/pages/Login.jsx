@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Container, Card, Form, Button, Alert, Tab, Tabs } from 'react-bootstrap';
 import { useAuthContext } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { initializeUserProfile } from '../services/firebaseService';
+import { pendingInviteCode } from '../invites/pending';
 import { validatePassword } from '../utils/validations';
 
 const IconBrand = () => (
@@ -64,12 +64,10 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      const user = await signInWithGoogle();
-      await initializeUserProfile(user.uid, {
-        displayName: user.displayName,
-        email: user.email,
-      });
-      navigate('/app');
+      // The profile is set up once the account is a member (AuthContext);
+      // writing it here would be refused for an account without an invite.
+      await signInWithGoogle();
+      navigate(pendingInviteCode() ? '/invite' : '/app');
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -82,17 +80,12 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      let user;
       if (tab === 'signin') {
-        user = await signInWithEmail(email, password);
+        await signInWithEmail(email, password);
       } else {
-        user = await signUpWithEmail(email, password);
-        await initializeUserProfile(user.uid, {
-          displayName: user.displayName || '',
-          email: user.email,
-        });
+        await signUpWithEmail(email, password);
       }
-      navigate('/app');
+      navigate(pendingInviteCode() ? '/invite' : '/app');
     } catch (err) {
       setError(friendlyError(err));
     } finally {

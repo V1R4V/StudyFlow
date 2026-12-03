@@ -13,6 +13,7 @@ const emojis = {
   check: '✅',
   play: '▶️',
   pause: '⏸️',
+  ticket: '🎟️',
 };
 
 export default function Icon({ name, size = 18, className = '' }) {

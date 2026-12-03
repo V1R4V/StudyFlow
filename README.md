@@ -76,6 +76,43 @@ Explore a day, a preset time range, or a custom window. See how your time is dis
 
 Guest mode stores data in your browser. Sign in with Google or email and password to save your subjects, sessions, and plans in Firebase and access them across devices. The app supports light and dark themes and responsive layouts.
 
+## Invite-only access
+
+StudyFlow is invite-only. Anyone can still sign in and anyone can try it as a guest (guest data never
+leaves their browser), but an account reaches no cloud data until it joins with an invite code. The
+Firestore rules enforce this, so it holds for direct API calls too, not just in the app.
+
+- **Codes:** 20 letters and numbers (100 random bits), made in the browser and stored only as their
+  SHA-256. Each code has a number of uses (1 to 25) and an optional expiry. Every use claims its own
+  slot document, so two people can't share the last use.
+- **Joining:** a signed-in account without access lands on `/invite`. A link like `/invite?code=...`
+  fills the code in, even if the person signs in first.
+- **Admin:** the admin sees an **Invites** card in Settings: make a code (shown once), turn codes off,
+  and remove people. Removing someone cuts them off at once; their data is kept.
+- **Existing accounts keep working:** the setup script makes every account that exists today a member.
+
+### Switching it on (in this order)
+
+1. Make every existing account a member and yourself the admin. With the Google account that owns the
+   Firebase project signed in to gcloud:
+
+   ```bash
+   node scripts/invites.mjs setup --project <firebase-project-id> --account <your-google-account> --admin-email <the-email-you-sign-in-to-StudyFlow-with>
+   ```
+
+   Add `--dry-run` first to see the count without writing anything.
+2. Deploy the rules: `firebase deploy --only firestore:rules`
+3. Merge. (The app works with either rules version: until step 2, it lets everyone in as before.)
+
+`node scripts/invites.mjs check ...` counts accounts without access, and `node scripts/invites.mjs make ...`
+makes a code without opening the app.
+
+Tests that try to get past the gate run against the emulator:
+
+```bash
+firebase emulators:exec --only firestore,auth --project demo-studyflow-invites "npm test"
+```
+
 ## Agent (beta)
 
 The **Agent** page lets you ask Claude to plan your week, set goals, log study you already did and add reminders. Claude runs on your own Mac with your own Claude login (Claude Code), so there is no API key and nothing to configure on Vercel. The page only appears for the account the Mac worker serves.
