@@ -83,6 +83,17 @@ export const AGENT_TOOLS = [
     input_schema: objectSchema({}),
   },
   {
+    name: 'create_calendar_event',
+    kind: 'write',
+    description: 'Propose a Google Calendar event with an explicit date, start time and end time. Only use when the student asks for a calendar event.',
+    input_schema: objectSchema({
+      title: { type: 'string', minLength: 1, maxLength: L.REMINDER_TITLE_MAX },
+      date: { type: 'string', pattern: DATE_PATTERN },
+      start_time: { type: 'string', pattern: TIME_PATTERN },
+      end_time: { type: 'string', pattern: TIME_PATTERN },
+    }, ['title', 'date', 'start_time', 'end_time']),
+  },
+  {
     name: 'create_subject',
     kind: 'write',
     description: 'Create a new subject. Check list_subjects first so you do not create a duplicate.',
@@ -272,5 +283,6 @@ export function validateToolInput(name, input) {
   if (name === 'create_reminder' && value.due_time && !value.due_date) {
     return { ok: false, error: 'due_time needs due_date' };
   }
+  if (name === 'create_calendar_event' && value.end_time <= value.start_time) return { ok: false, error: 'End time must be after start time' };
   return { ok: true, value };
 }

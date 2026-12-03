@@ -101,6 +101,7 @@ export function describeAction(action, subjectName) {
     case 'set_plan_hours': return i.hours > 0 ? `Plan ${i.hours}h of ${subject} on ${i.date}` : `Clear the ${subject} plan on ${i.date}`;
     case 'log_study_session': return `Log ${i.minutes} min of ${subject} on ${i.date}`;
     case 'create_reminder': return `Add reminder "${i.title}"${i.due_date ? ` for ${i.due_date}${i.due_time ? ` ${i.due_time}` : ''}` : ''}`;
+    case 'create_calendar_event': return `Add calendar event "${i.title}" on ${i.date}, ${i.start_time}–${i.end_time}`;
     default: return action.tool;
   }
 }

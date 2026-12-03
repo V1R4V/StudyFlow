@@ -13,6 +13,7 @@ import {
 } from '../agent/jobs';
 import { chatMatches, groupChats, newChatId, relativeTime } from '../agent/chats';
 import { MODEL_CHOICES, WORKER_VERSION, isAnsweredModel, modelLabel, requestedModel } from '../agent/model';
+import { createCalendarEvent } from '../agent/calendarConnection';
 import { localDateString } from '../utils/sessions';
 import '../styles/agent.css';
 
@@ -55,6 +56,8 @@ function present(action, subjectName) {
         detail: [i.due_date && dayLabel(i.due_date), i.due_time && timeLabel(i.due_time),
           i.priority && i.priority !== 'none' && `${i.priority} priority`, i.subject_id && subject].filter(Boolean).join(' · '),
       };
+    case 'create_calendar_event':
+      return { title: i.title, detail: `${dayLabel(i.date)} · ${timeLabel(i.start_time)}–${timeLabel(i.end_time)}` };
     case 'set_subject_goal':
       return { title: `${subject} goal: ${hoursLabel(i.weekly_goal_hours)} a week`, detail: i.daily_goal_hours != null ? `${hoursLabel(i.daily_goal_hours)} a day` : '' };
     case 'create_subject':
@@ -66,7 +69,7 @@ function present(action, subjectName) {
   }
 }
 
-const KIND_LABEL = { create_reminder: 'To-do', set_subject_goal: 'Goal', create_subject: 'Subject', log_study_session: 'Log' };
+const KIND_LABEL = { create_reminder: 'To-do', create_calendar_event: 'Calendar', set_subject_goal: 'Goal', create_subject: 'Subject', log_study_session: 'Log' };
 const STATE_LABEL = { done: 'Applied', skipped: 'Skipped', failed: 'Failed', applying: 'Applying' };
 
 // Plan changes become one row per subject with a chip per day, so a week plan
@@ -470,7 +473,11 @@ function AgentChat({ user }) {
     setWorking(prev => ({ ...prev, [key]: true }));
     try {
       if (!(await claimAction(uid, job.id, action.id))) return;
-      const result = await executor.run({ id: action.id, name: action.tool, input: action.input });
+      let result;
+      if (action.tool === 'create_calendar_event') {
+        try { await createCalendarEvent(user, action.input, timeZone); result = { is_error: false }; }
+        catch (err) { result = { is_error: true, content: JSON.stringify({ error: err.message || 'The calendar event could not be saved.' }) }; }
+      } else result = await executor.run({ id: action.id, name: action.tool, input: action.input });
       await recordAction(uid, job.id, action.id,
         result.is_error ? { status: 'failed', error: errorOf(result) } : { status: 'done' }, allIds);
     } catch {
