@@ -210,7 +210,7 @@ function Proposal({ job, actions, results, working, anyWorking, subjectName, des
   );
 }
 
-// The agent's mark: a soft orb of three drifting colour blobs. Decorative only.
+// Decorative, dimensional mark shared by the empty, response and waiting states.
 function Orb({ size = 'sm', active = false }) {
   return (
     <span className={`sf-orb sf-orb-${size}${active ? ' is-active' : ''}`} aria-hidden="true">
@@ -562,6 +562,7 @@ function AgentChat({ user }) {
 
       <div className="sf-agent-layout">
         <aside className={`sf-agent-history${historyOpen ? ' is-open' : ''}`} aria-label="Chats">
+          <div className="sf-history-heading"><span>Conversations</span><span>{chats.length}</span></div>
           <Button variant="outline-secondary" size="sm" className="sf-agent-new" onClick={newChat}>
             <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M10 4v12M4 10h12" />
@@ -613,7 +614,7 @@ function AgentChat({ user }) {
 
           <div className="sf-agent-scroll" ref={scroll.boxRef} onScroll={scroll.onScroll} role="log" aria-label="Conversation with the agent">
             <div className="sf-agent-thread" ref={scroll.innerRef}>
-              {!loaded && <div className="sf-wait" role="status"><Orb /> Loading your chats…</div>}
+              {!loaded && <div className="sf-wait" role="status"><Orb active /> Loading your chats…</div>}
               {loaded && ordered.length === 0 && (
                 <div className="sf-agent-empty">
                   <Orb size="lg" />
@@ -624,6 +625,7 @@ function AgentChat({ user }) {
                       <button key={s.title} type="button" className="sf-agent-suggestion" onClick={() => send(s.text)} disabled={sending || waiting}>
                         <span className="sf-agent-suggestion-title">{s.title}</span>
                         <span className="sf-agent-suggestion-hint">{s.hint}</span>
+                        <svg className="sf-agent-suggestion-arrow" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9" /></svg>
                       </button>
                     ))}
                   </div>
