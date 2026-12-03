@@ -20,10 +20,11 @@ import { explainJobError } from '../agent/jobStatus';
 import { localDateString } from '../utils/sessions';
 import { Link } from 'react-router-dom';
 import { ThinkingOrb } from 'thinking-orbs';
+import CopyButton from '../components/CopyButton';
 import AgentChatList from '../components/AgentChatList';
 import AgentLiveStatus from '../components/AgentLiveStatus';
 import {
-  IconAlert, IconCheck, IconCopy, IconPencil, IconRegenerate, IconStop, IconTerminal, IconUndo,
+  IconAlert, IconCheck, IconPencil, IconRegenerate, IconStop, IconTerminal, IconUndo,
 } from '../components/ReminderIcons';
 import '../styles/agent.css';
 
@@ -352,22 +353,6 @@ function Diagnose({ status, onClose }) {
         </ol>
       )}
     </section>
-  );
-}
-
-// Copies text and shows a tick for a moment, so the press is acknowledged.
-function CopyButton({ text, label = 'Copy' }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = setTimeout(() => setCopied(false), 1600);
-    return () => clearTimeout(timer);
-  }, [copied]);
-  return (
-    <button type="button" className={`sf-toolbtn${copied ? ' is-done' : ''}`} aria-label={copied ? 'Copied' : label} title={copied ? 'Copied' : label}
-      onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {})}>
-      {copied ? <IconCheck size={14} /> : <IconCopy size={15} />}
-    </button>
   );
 }
 
@@ -946,7 +931,6 @@ function AgentChat({ user }) {
 
                     {!isEditing && (job.status === 'review' || job.status === 'done') && draft && (
                       <div className="sf-msg-agent">
-                        <span className="sf-msg-avatar"><ThinkingOrb state="composing" size={20} paused aria-label="Agent" /></span>
                         <div className="sf-msg-agent-body">
                           {draft.reply && <div className="sf-msg-agent-text">{draft.reply}</div>}
                           {actions.length > 0 && (
