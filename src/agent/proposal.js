@@ -69,8 +69,31 @@ export function hardenProposal(raw, { subjectIds, today, keepIds = false }) {
 }
 
 // Outcome of each action, keyed by action id. 'applying' means a tab claimed
-// it and hasn't reported back; it is never applied a second time.
-export const RESULT_STATES = Object.freeze(['applying', 'done', 'skipped', 'failed']);
+// it and hasn't reported back; it is never applied a second time. 'undone'
+// means it was applied and then reversed from the Agent page.
+export const RESULT_STATES = Object.freeze(['applying', 'done', 'skipped', 'failed', 'undone']);
+
+const KEY = /^[A-Za-z0-9_-]{1,128}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const inRange = (n, max) => typeof n === 'number' && Number.isFinite(n) && n >= 0 && n <= max;
+const localId = id => (typeof id === 'number' && Number.isFinite(id)) || (typeof id === 'string' && KEY.test(id));
+
+// What it takes to reverse an applied change, as the executor recorded it.
+// Read back from Firestore, so every field is checked; anything else is null.
+export function readUndo(raw) {
+  if (!isPlainObject(raw)) return null;
+  switch (raw.op) {
+    case 'reminder': return KEY.test(raw.key || '') ? { op: 'reminder', key: raw.key } : null;
+    case 'plan': return KEY.test(raw.subject_id || '') && DAY.test(raw.date || '') && inRange(raw.hours, 24)
+      ? { op: 'plan', subject_id: raw.subject_id, date: raw.date, hours: raw.hours } : null;
+    case 'goal': return KEY.test(raw.subject_id || '') && inRange(raw.weekly, 168) && inRange(raw.daily, 24)
+      ? { op: 'goal', subject_id: raw.subject_id, weekly: raw.weekly, daily: raw.daily } : null;
+    case 'session': return localId(raw.id) ? { op: 'session', id: raw.id } : null;
+    case 'subject': return localId(raw.id) ? { op: 'subject', id: raw.id } : null;
+    case 'calendar': return typeof raw.eventId === 'string' && /^[A-Za-z0-9_-]{1,256}$/.test(raw.eventId) ? { op: 'calendar', eventId: raw.eventId } : null;
+    default: return null;
+  }
+}
 
 export function parseResults(json) {
   if (typeof json !== 'string' || !json) return {};
@@ -80,7 +103,8 @@ export function parseResults(json) {
   const out = {};
   for (const [id, entry] of Object.entries(raw)) {
     if (!ACTION_ID.test(id) || !isPlainObject(entry) || !RESULT_STATES.includes(entry.status)) continue;
-    out[id] = { status: entry.status, ...(entry.error ? { error: cleanText(entry.error, 200) } : {}) };
+    const undo = entry.status === 'done' ? readUndo(entry.undo) : null;
+    out[id] = { status: entry.status, ...(entry.error ? { error: cleanText(entry.error, 200) } : {}), ...(undo ? { undo } : {}) };
   }
   return out;
 }

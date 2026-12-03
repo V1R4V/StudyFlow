@@ -74,7 +74,7 @@ test('runClaude sends the prompt on stdin from an empty temp folder and returns 
   const stdout = JSON.stringify({ ...JSON.parse(ok(answer)), modelUsage: { 'claude-sonnet-5-5': { costUSD: 0 } } });
   const { spawn, calls } = fakeSpawn({ stdout });
   const result = await runClaude('PROMPT', { spawn, env: { PATH: '/bin', HOME: '/h', ANTHROPIC_API_KEY: 'sk' } });
-  assert.deepEqual(result, { proposal: answer, model: 'claude-sonnet-5-5' });
+  assert.deepEqual(result, { proposal: answer, model: 'claude-sonnet-5-5', usage: null });
   assert.equal(calls[0].bin, 'claude');
   assert.equal(calls[0].stdin, 'PROMPT');
   assert.ok(calls[0].cwdExisted);

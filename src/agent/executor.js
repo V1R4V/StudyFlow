@@ -34,7 +34,8 @@ export class ToolError extends Error {}
 
 // getState() must return the latest context values on every call:
 // { user, subjects, sessions, planEntries, addSubject, updateSubject,
-//   addSession, upsertPlanEntry, reminders, addReminder, today, timeZone }
+//   deleteSubject, addSession, deleteSession, upsertPlanEntry, reminders,
+//   addReminder, removeReminder, today, timeZone }
 export function createToolExecutor(getState, { settle = () => new Promise(r => setTimeout(r, 60)) } = {}) {
   function requireUser() {
     const state = getState();
@@ -127,7 +128,7 @@ export function createToolExecutor(getState, { settle = () => new Promise(r => s
         totalTimeSpent: 0,
       });
       if (!saved?.firestoreId) throw new ToolError('The subject could not be saved.');
-      return { created: true, subject: subjectSummary(saved) };
+      return { created: true, subject: subjectSummary(saved), undo: { op: 'subject', id: saved.id } };
     },
 
     async set_subject_goal({ subject_id, weekly_goal_hours, daily_goal_hours }) {
@@ -135,8 +136,9 @@ export function createToolExecutor(getState, { settle = () => new Promise(r => s
       const subject = findSubject(state, subject_id);
       const updates = { weeklyGoal: weekly_goal_hours };
       if (daily_goal_hours !== undefined) updates.dailyGoal = daily_goal_hours;
+      const undo = { op: 'goal', subject_id, weekly: Number(subject.weeklyGoal) || 0, daily: Number(subject.dailyGoal) || 0 };
       await state.updateSubject(subject.id, updates);
-      return { updated: true, subject: subject.name, ...updates };
+      return { updated: true, subject: subject.name, ...updates, undo };
     },
 
     async set_plan_hours({ subject_id, date, hours }) {
@@ -146,7 +148,8 @@ export function createToolExecutor(getState, { settle = () => new Promise(r => s
       const before = plannedHoursFor(state.planEntries, subjectKey(subject), date);
       // Same call the Command Center makes: per-date entry, explicit 0 kept.
       await state.upsertPlanEntry(subjectKey(subject), { scope: 'once', date, hours: h, keepZero: h <= 0 });
-      return { saved: true, subject: subject.name, date, planned_hours_before: round2(before), planned_hours_now: h };
+      return { saved: true, subject: subject.name, date, planned_hours_before: round2(before), planned_hours_now: h,
+        undo: { op: 'plan', subject_id: subjectKey(subject), date, hours: Math.round(before * 4) / 4 } };
     },
 
     async log_study_session({ subject_id, date, minutes, focus_rating, notes }) {
@@ -154,8 +157,9 @@ export function createToolExecutor(getState, { settle = () => new Promise(r => s
       const subject = findSubject(state, subject_id);
       if (date > state.today) throw new ToolError('Study sessions cannot be logged in the future.');
       const seconds = minutes * 60;
+      const id = Date.now();
       await state.addSession(subject.id, {
-        id: Date.now(),
+        id,
         subjectId: subjectKey(subject),
         subjectName: subject.name,
         subjectColor: subject.color,
@@ -166,7 +170,7 @@ export function createToolExecutor(getState, { settle = () => new Promise(r => s
         distractions: 0,
         date,
       });
-      return { saved: true, subject: subject.name, date, minutes };
+      return { saved: true, subject: subject.name, date, minutes, undo: { op: 'session', id } };
     },
 
     async create_reminder({ title, due_date, due_time, priority, subject_id, note, canvas_id }) {
@@ -183,7 +187,7 @@ export function createToolExecutor(getState, { settle = () => new Promise(r => s
         ...(canvas_id ? { source: 'canvas', sourceId: canvas_id } : {}),
       });
       if (!key) throw new ToolError('The reminder could not be saved.');
-      return { saved: true, title, due_date: due_date || null };
+      return { saved: true, title, due_date: due_date || null, undo: { op: 'reminder', key } };
     },
   };
 
@@ -208,7 +212,43 @@ export function createToolExecutor(getState, { settle = () => new Promise(r => s
     }
   }
 
-  return { run };
+  // Reverses one applied change. info comes from readUndo (proposal.js). A
+  // change that is already gone counts as undone; one the student has built
+  // on since (a subject with logged time) is left alone with a reason.
+  async function undo(info) {
+    const state = requireUser();
+    switch (info?.op) {
+      case 'reminder':
+        if ((state.reminders || []).some(r => r.key === info.key)) await state.removeReminder(info.key);
+        return;
+      case 'plan':
+        findSubject(state, info.subject_id);
+        // keepZero: a 0 that was there before stays an explicit 0 for that day.
+        await state.upsertPlanEntry(info.subject_id, { scope: 'once', date: info.date, hours: info.hours, keepZero: true });
+        return;
+      case 'goal': {
+        const subject = findSubject(state, info.subject_id);
+        await state.updateSubject(subject.id, { weeklyGoal: info.weekly, dailyGoal: info.daily });
+        return;
+      }
+      case 'session':
+        if (state.sessions.some(s => s.id === info.id)) await state.deleteSession(info.id);
+        return;
+      case 'subject': {
+        const subject = state.subjects.find(s => s.id === info.id);
+        if (!subject) return;
+        if (state.sessions.some(s => String(s.subjectId) === subjectKey(subject))) {
+          throw new ToolError('You have logged time on this subject since, so it stays. Delete it from Subjects if you want it gone.');
+        }
+        await state.deleteSubject(subject.id);
+        return;
+      }
+      default:
+        throw new ToolError('This change cannot be undone here.');
+    }
+  }
+
+  return { run, undo };
 }
 
 export function declinedResult(toolUse, reason = 'The user declined this change.') {

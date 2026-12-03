@@ -9,14 +9,22 @@ import { createToolExecutor } from '../agent/executor';
 import { AGENT_LIMITS } from '../agent/toolSchemas';
 import { describeAction, parseDraft, parseResults } from '../agent/proposal';
 import {
-  claimActions, deleteAgentChat, queueAgentJob, recordActions, retryAgentJob, watchAgentJobs,
+  cancelAgentJob, claimActions, deleteAgentChat, queueAgentJob, recordActions, replaceTurns, retryAgentJob, watchAgentJobs,
 } from '../agent/jobs';
-import { chatMatches, groupChats, newChatId, relativeTime } from '../agent/chats';
+import { arrangeChats, chatMatches, groupChats, movePinned, newChatId, relativeTime } from '../agent/chats';
+import { saveChatMeta, saveChatOrder, watchChatMeta } from '../agent/chatMeta';
 import { MODEL_CHOICES, WORKER_VERSION, isAnsweredModel, modelLabel, requestedModel } from '../agent/model';
-import { calendarContext, createCalendarEvent } from '../agent/calendarConnection';
+import { calendarContext, createCalendarEvent, deleteCalendarEvent } from '../agent/calendarConnection';
+import { chatContext, dayTotals, formatCost, formatDuration, formatTokens, promptTokens, readUsage } from '../agent/usage';
+import { explainJobError } from '../agent/jobStatus';
 import { localDateString } from '../utils/sessions';
 import { Link } from 'react-router-dom';
-import { IconCheck } from '../components/ReminderIcons';
+import { ThinkingOrb } from 'thinking-orbs';
+import AgentChatList from '../components/AgentChatList';
+import AgentLiveStatus from '../components/AgentLiveStatus';
+import {
+  IconAlert, IconCheck, IconCopy, IconPencil, IconRegenerate, IconStop, IconTerminal, IconUndo,
+} from '../components/ReminderIcons';
 import '../styles/agent.css';
 
 const SUGGESTIONS = [
@@ -68,7 +76,7 @@ function present(action, subjectName) {
 }
 
 const KIND_LABEL = { create_reminder: 'To-do', create_calendar_event: 'Calendar', set_subject_goal: 'Goal', create_subject: 'Subject', log_study_session: 'Log' };
-const STATE_LABEL = { done: 'Applied', skipped: 'Skipped', failed: 'Failed', applying: 'Applying' };
+const STATE_LABEL = { done: 'Applied', skipped: 'Skipped', failed: 'Failed', applying: 'Applying', undone: 'Undone', undoing: 'Undoing' };
 
 // Plan changes become one row per subject with a chip per day, so a week plan
 // reads as a small grid instead of a long list.
@@ -108,7 +116,7 @@ function ReminderPills({ input, subjectOf }) {
   );
 }
 
-function Proposal({ job, actions, results, working, anyWorking, subjectName, subjectOf, deselected, onToggle, onApply, onSkipAll }) {
+function Proposal({ job, actions, results, working, anyWorking, subjectName, subjectOf, deselected, onToggle, onApply, onSkipAll, onUndo }) {
   const [expanded, setExpanded] = useState(false);
   const reviewing = job.status === 'review';
   const open = reviewing ? actions.filter(a => !results[a.id]) : [];
@@ -125,24 +133,38 @@ function Proposal({ job, actions, results, working, anyWorking, subjectName, sub
   const stateOf = action => {
     const local = working[`${job.id}:${action.id}`];
     const outcome = results[action.id]?.status;
+    if (local === 'undoing' || (local === 'undone' && outcome === 'done')) return local;
     if (local && (!outcome || outcome === 'applying')) return local;
     if (outcome) return outcome;
     return deselected.has(action.id) ? 'off' : 'on';
   };
+  const busyHere = actions.some(a => ['applying', 'undoing'].includes(stateOf(a)));
+  const undoable = actions.filter(a => stateOf(a) === 'done' && results[a.id]?.undo).length;
+  const remindersLanded = actions.some(a => a.tool === 'create_reminder' && stateOf(a) === 'done');
+  const undoButton = undoable > 0 && !busyHere && (
+    <button type="button" className="sf-ghostbtn" disabled={anyWorking} onClick={onUndo}>
+      <IconUndo size={14} />{undoable > 1 ? `Undo ${undoable}` : 'Undo'}
+    </button>
+  );
 
   // Once every change is decided, the card folds to one line.
-  if (!open.length && !expanded) {
+  if (!open.length && !expanded && !busyHere) {
     const summary = [
       counts.done && `${counts.done} applied`,
+      counts.undone && `${counts.undone} undone`,
       counts.skipped && `${counts.skipped} skipped`,
       counts.failed && `${counts.failed} failed`,
     ].filter(Boolean).join(' · ') || 'Reviewed';
     return (
-      <button type="button" className="sf-proposal-folded" onClick={() => setExpanded(true)} aria-expanded="false">
+      <div className="sf-proposal-folded">
         <span className="sf-proposal-folded-count">{actions.length} {actions.length === 1 ? 'change' : 'changes'}</span>
-        <span>{summary}</span>
-        <span className="sf-proposal-folded-show">Show</span>
-      </button>
+        <span className="sf-proposal-folded-summary">{summary}</span>
+        <span className="sf-proposal-folded-actions">
+          {remindersLanded && <Link className="sf-ghostbtn" to="/app/reminders">Open Reminders</Link>}
+          {undoButton}
+          <button type="button" className="sf-ghostbtn" onClick={() => setExpanded(true)} aria-expanded="false">Show</button>
+        </span>
+      </div>
     );
   }
 
@@ -224,9 +246,9 @@ function Proposal({ job, actions, results, working, anyWorking, subjectName, sub
         </ul>
       )}
 
-      <ApplyStatus actions={actions} stateOf={stateOf} />
+      <ApplyStatus actions={actions} stateOf={stateOf} undoButton={undoButton} />
 
-      {open.length > 0 && !actions.some(a => stateOf(a) === 'applying') && (
+      {open.length > 0 && !busyHere && (
         <footer className="sf-proposal-foot">
           <span className="sf-proposal-hint">{picked.length < open.length ? 'Unselected changes are skipped.' : 'Tap a change to leave it out.'}</span>
           <span className="sf-proposal-actions">
@@ -241,32 +263,25 @@ function Proposal({ job, actions, results, working, anyWorking, subjectName, sub
   );
 }
 
-// Live progress while changes land, then where to find them.
-function ApplyStatus({ actions, stateOf }) {
+// Live progress while changes land or come back out, then where to find them.
+function ApplyStatus({ actions, stateOf, undoButton }) {
   const states = actions.map(stateOf);
-  const applying = states.filter(s => s === 'applying').length;
-  const done = states.filter(s => s === 'done').length;
-  const failed = states.filter(s => s === 'failed').length;
+  const count = state => states.filter(s => s === state).length;
+  const [applying, done, failed, undone, undoing] = ['applying', 'done', 'failed', 'undone', 'undoing'].map(count);
   const reminders = actions.some((a, i) => a.tool === 'create_reminder' && states[i] === 'done');
-  if (!applying && !done && !failed) return null;
+  if (!applying && !done && !failed && !undone && !undoing) return null;
+  const busy = applying || undoing;
   return (
-    <div className={`sf-apply-status${applying ? ' is-busy' : failed ? ' is-failed' : ' is-done'}`} role="status">
-      {applying ? <Spinner animation="border" size="sm" aria-hidden="true" /> : <span className="sf-apply-status-mark" aria-hidden="true">{failed ? '' : <IconCheck size={11} />}</span>}
+    <div className={`sf-apply-status${busy ? ' is-busy' : failed ? ' is-failed' : ' is-done'}`} role="status">
+      {busy ? <Spinner animation="border" size="sm" aria-hidden="true" /> : <span className="sf-apply-status-mark" aria-hidden="true">{failed ? '' : <IconCheck size={11} />}</span>}
       <span>
         {applying ? `Applying ${done + failed + 1} of ${done + failed + applying}…`
-          : `${done} applied${failed ? `, ${failed} failed` : ''}.`}
+          : undoing ? `Undoing ${undoing === 1 ? '1 change' : `${undoing} changes`}…`
+            : `${[done && `${done} applied`, undone && `${undone} undone`, failed && `${failed} failed`].filter(Boolean).join(', ')}.`}
       </span>
-      {!applying && reminders && <Link className="sf-apply-status-link" to="/app/reminders">Open Reminders</Link>}
+      {!busy && reminders && <Link className="sf-apply-status-link" to="/app/reminders">Open Reminders</Link>}
+      {undoButton}
     </div>
-  );
-}
-
-// Decorative, dimensional mark shared by the empty, response and waiting states.
-function Orb({ size = 'sm', active = false }) {
-  return (
-    <span className={`sf-orb sf-orb-${size}${active ? ' is-active' : ''}`} aria-hidden="true">
-      <i /><i /><i />
-    </span>
   );
 }
 
@@ -340,38 +355,99 @@ function Diagnose({ status, onClose }) {
   );
 }
 
-// The worker gives up on Claude after 3 minutes, so a long wait is worth saying out loud.
-const SLOW_AFTER_S = 90;
-const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-
-function WaitNotice({ job, status, onWhy }) {
-  const [now, setNow] = useState(() => Date.now());
+// Copies text and shows a tick for a moment, so the press is acknowledged.
+function CopyButton({ text, label = 'Copy' }) {
+  const [copied, setCopied] = useState(false);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  // createdAt is null for a moment after sending, until the server stamps it.
-  const started = typeof job.createdAt?.toMillis === 'function' ? job.createdAt.toMillis() : now;
-  const seconds = Math.max(0, Math.floor((now - started) / 1000));
-
-  if (job.status === 'queued' && !status.online) {
-    return (
-      <div className="sf-wait is-offline" role="status">
-        <span>Waiting for your Mac. It's {status.errored ? 'reporting an error' : 'offline'}, so this runs once it's back.</span>
-        <button type="button" className="sf-linkbtn" onClick={onWhy}>Why?</button>
-      </div>
-    );
-  }
-  const working = job.status === 'processing';
-  const picked = MODEL_CHOICES.find(choice => choice.id && choice.id === requestedModel(job.model));
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 1600);
+    return () => clearTimeout(timer);
+  }, [copied]);
   return (
-    <div className="sf-wait" role="status" aria-live="polite">
-      <Orb active />
-      <span>
-        {working ? `Thinking${picked ? ` with ${picked.label}` : ''}…` : 'Sent to your Mac…'}
-        {working && seconds >= SLOW_AFTER_S && ' Taking longer than usual; it stops by itself after 3 minutes.'}
-      </span>
-      <span className="sf-wait-clock">{clock(seconds)}</span>
+    <button type="button" className={`sf-toolbtn${copied ? ' is-done' : ''}`} aria-label={copied ? 'Copied' : label} title={copied ? 'Copied' : label}
+      onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {})}>
+      {copied ? <IconCheck size={14} /> : <IconCopy size={15} />}
+    </button>
+  );
+}
+
+// Model, tokens, cost and time for one reply. Cost is what the run would cost
+// on the API; the Claude plan on the Mac covers it.
+function UsageLine({ job }) {
+  const usage = readUsage(job.usage);
+  const model = isAnsweredModel(job.model) ? modelLabel(job.model) : '';
+  if (!usage && !model) return null;
+  const prompt = usage ? promptTokens(usage) : 0;
+  return (
+    <span className="sf-usage-line">
+      {model && <span className="sf-usage-model">{model}</span>}
+      {prompt > 0 && (
+        <span title={`${usage.input.toLocaleString()} new, ${usage.cacheRead.toLocaleString()} read from cache, ${usage.cacheWrite.toLocaleString()} written to cache`}>
+          {formatTokens(prompt)} in
+        </span>
+      )}
+      {usage?.output > 0 && <span>{formatTokens(usage.output)} out</span>}
+      {usage?.costUsd > 0 && <span title="What this reply would cost on the Claude API. Your Claude plan covers it.">{formatCost(usage.costUsd)}</span>}
+      {usage?.durationMs > 0 && <span>{formatDuration(usage.durationMs)}</span>}
+    </span>
+  );
+}
+
+// How much of the model's context window this chat now fills.
+function ContextMeter({ jobs }) {
+  const ctx = chatContext(jobs);
+  if (!ctx) return null;
+  const high = ctx.share != null && ctx.share >= 0.75;
+  const title = ctx.window
+    ? `This chat sends ${ctx.used.toLocaleString()} of the model's ${ctx.window.toLocaleString()} tokens of context with each message.${high ? ' Start a new chat to keep replies fast.' : ''}`
+    : `This chat sends about ${ctx.used.toLocaleString()} tokens of context with each message.`;
+  return (
+    <div className={`sf-context${high ? ' is-high' : ''}`} title={title}>
+      <span className="sf-context-label">Context</span>
+      {ctx.share != null && (
+        <span className="sf-context-bar" role="meter" aria-label="Context used" aria-valuemin={0} aria-valuemax={ctx.window} aria-valuenow={ctx.used}>
+          <span style={{ width: `${Math.max(3, ctx.share * 100)}%` }} />
+        </span>
+      )}
+      <span className="sf-context-num">{formatTokens(ctx.used)}{ctx.window ? ` / ${formatTokens(ctx.window)}` : ' tokens'}</span>
+    </div>
+  );
+}
+
+// Another model to offer when this one hit its limit or isn't on the plan.
+function otherModel(picked) {
+  const id = requestedModel(picked);
+  const next = id.startsWith('gpt-') || id === '' ? (id === '' ? 'haiku' : 'sonnet') : ['sonnet', 'haiku', 'opus'].find(alias => alias !== id);
+  return MODEL_CHOICES.find(choice => choice.id === next);
+}
+
+// What broke, in words, and the button that fixes it.
+function JobError({ job, disabled, onRetry, onRetryWith, onMacStatus }) {
+  const why = explainJobError(job.error);
+  const alt = why.fix === 'other-model' ? otherModel(job.model) : null;
+  return (
+    <div className="sf-msg-error" role="alert">
+      <span className="sf-msg-error-icon" aria-hidden="true"><IconAlert size={18} /></span>
+      <div className="sf-msg-error-copy">
+        <strong>{why.title}</strong>
+        <span>{why.detail}</span>
+        {why.hint && <span>{why.hint}</span>}
+        {why.command && (
+          <span className="sf-msg-error-cmd">
+            <IconTerminal size={15} />
+            <code>{why.command}</code>
+            <CopyButton text={why.command} label="Copy command" />
+          </span>
+        )}
+      </div>
+      <div className="sf-msg-error-actions">
+        {alt && <Button size="sm" disabled={disabled} onClick={() => onRetryWith(alt.id)}>Try with {alt.label}</Button>}
+        {why.fix === 'settings' && <Link className="btn btn-sm btn-outline-secondary" to="/app/settings">Open Settings</Link>}
+        {why.fix === 'mac' && <Button size="sm" variant="outline-secondary" onClick={onMacStatus}>Mac status</Button>}
+        <Button size="sm" variant={why.fix === 'retry' ? 'primary' : 'outline-secondary'} disabled={disabled} onClick={onRetry}>
+          <IconRegenerate size={14} />Try again
+        </Button>
+      </div>
     </div>
   );
 }
@@ -420,20 +496,23 @@ function AgentChat({ user }) {
   const uid = user?.uid ?? null;
 
   const [jobs, setJobs] = useState([]); // newest first, from Firestore
+  const [meta, setMeta] = useState({}); // chatId -> name, pin, order, archived
   const [loaded, setLoaded] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [working, setWorking] = useState({}); // `${jobId}:${actionId}` -> 'applying' | 'done' | 'failed' in this tab
+  const [stopping, setStopping] = useState(null); // job id being stopped
+  const [working, setWorking] = useState({}); // `${jobId}:${actionId}` -> 'applying' | 'done' | 'failed' | 'undoing' | 'undone' in this tab
   const applyingRef = useRef(false); // blocks a second click before React re-renders
   const [off, setOff] = useState({}); // jobId -> Set of action ids the student left out
   const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null); // { id, text, undo? } shown for a few seconds
   const [picked, setPicked] = useState(null); // the chat the student opened; null = the latest
   const [draftId] = useState(newChatId); // the id of the first chat, before any exists
   const [query, setQuery] = useState('');
-  const [confirmId, setConfirmId] = useState(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [diagnoseOpen, setDiagnoseOpen] = useState(false);
   const [model, setModel] = useState(readModel);
+  const [editing, setEditing] = useState(null); // { jobId, text }
   const [now, setNow] = useState(() => Date.now());
 
   // Changes run through the same context functions the app's pages use, under
@@ -447,10 +526,13 @@ function AgentChat({ user }) {
     planEntries: study.planEntries,
     addSubject: study.addSubject,
     updateSubject: study.updateSubject,
+    deleteSubject: study.deleteSubject,
     addSession: study.addSession,
+    deleteSession: study.deleteSession,
     upsertPlanEntry: study.upsertPlanEntry,
     reminders: remindersCtx.reminders,
     addReminder: remindersCtx.addReminder,
+    removeReminder: remindersCtx.removeReminder,
     today: localDateString(),
     timeZone,
   };
@@ -461,15 +543,32 @@ function AgentChat({ user }) {
     if (!uid || !status.enabled) return undefined;
     return watchAgentJobs(uid, next => { setJobs(next); setLoaded(true); }, () => setError('Could not load your chats.'));
   }, [uid, status.enabled]);
+  useEffect(() => {
+    if (!uid || !status.enabled) return undefined;
+    return watchChatMeta(uid, setMeta);
+  }, [uid, status.enabled]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const notify = (text, undo) => setNotice(prev => ({ id: (prev?.id ?? 0) + 1, text, undo }));
 
   const chats = useMemo(() => groupChats(jobs), [jobs]);
-  const activeId = picked ?? chats[0]?.id ?? draftId;
-  const ordered = chats.find(chat => chat.id === activeId)?.jobs ?? NO_JOBS;
+  const arranged = useMemo(() => arrangeChats(chats, meta), [chats, meta]);
+  const shown = useMemo(() => {
+    const match = list => list.filter(chat => chatMatches(chat, query));
+    return { pinned: match(arranged.pinned), recent: match(arranged.recent), archived: match(arranged.archived) };
+  }, [arranged, query]);
+  const latestChat = [...arranged.pinned, ...arranged.recent].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const activeId = picked ?? latestChat?.id ?? draftId;
+  const activeChat = [...arranged.pinned, ...arranged.recent, ...arranged.archived].find(chat => chat.id === activeId);
+  const ordered = activeChat?.jobs ?? NO_JOBS;
   const scroll = useStickToBottom(ordered);
   const { pin } = scroll;
   // Opening another chat starts at its end.
@@ -480,7 +579,8 @@ function AgentChat({ user }) {
   const subjectName = useCallback(id => subjectOf(id)?.name || 'a subject', [subjectOf]);
 
   // The composer waits only for the chat on screen; another chat can already be answering.
-  const waiting = ordered.some(job => job.status === 'queued' || job.status === 'processing');
+  const running = ordered.find(job => job.status === 'queued' || job.status === 'processing');
+  const waiting = Boolean(running);
 
   function pickModel(value) {
     const next = requestedModel(value);
@@ -488,17 +588,24 @@ function AgentChat({ user }) {
     saveModel(next);
   }
 
+  function sendProblem(err) {
+    return err?.code === 'permission-denied'
+      ? 'Your account cannot queue a request. Check that you are signed into the StudyFlow account served by your Mac worker.'
+      : err?.code === 'unavailable' ? 'StudyFlow cannot reach Firebase. Check your internet connection and try again.'
+        : 'Your message could not be sent. Check your connection and try again.';
+  }
+
+  function checkMessage(text, pick) {
+    if (oldWorker && pick.startsWith('gpt-')) return 'Update and restart the Mac worker before using Codex models.';
+    if (text.length > AGENT_LIMITS.MAX_USER_TEXT_CHARS) return `Keep messages under ${AGENT_LIMITS.MAX_USER_TEXT_CHARS} characters.`;
+    return null;
+  }
+
   async function send(text) {
     const trimmed = text.trim();
     if (!trimmed || sending || waiting || !uid) return;
-    if (oldWorker && model.startsWith('gpt-')) {
-      setError('Update and restart the Mac worker before using Codex models.');
-      return;
-    }
-    if (trimmed.length > AGENT_LIMITS.MAX_USER_TEXT_CHARS) {
-      setError(`Keep messages under ${AGENT_LIMITS.MAX_USER_TEXT_CHARS} characters.`);
-      return;
-    }
+    const problem = checkMessage(trimmed, model);
+    if (problem) { setError(problem); return; }
     setSending(true);
     setError(null);
     pin();
@@ -507,19 +614,60 @@ function AgentChat({ user }) {
       await queueAgentJob(uid, { message: trimmed, timeZone, chatId: activeId, model, calendar });
       setInput('');
     } catch (err) {
-      setError(err?.code === 'permission-denied'
-        ? 'Your account cannot queue a request. Check that you are signed into the StudyFlow account served by your Mac worker.'
-        : err?.code === 'unavailable' ? 'StudyFlow cannot reach Firebase. Check your internet connection and try again.'
-          : 'Your message could not be sent. Check your connection and try again.');
+      setError(sendError(err));
+    } finally {
+      setSending(false);
+    }
+  }
+  const sendError = sendProblem;
+
+  // Edit, regenerate and resend: this turn and every later one in the chat
+  // are replaced by the new message. Changes already applied stay applied.
+  async function replaceFrom(job, text, pick = model) {
+    const trimmed = text.trim();
+    if (!trimmed || sending || !uid) return false;
+    const problem = checkMessage(trimmed, pick);
+    if (problem) { setError(problem); return false; }
+    const from = ordered.findIndex(item => item.id === job.id);
+    const removeIds = ordered.slice(Math.max(0, from)).map(item => item.id);
+    setSending(true);
+    setError(null);
+    pin();
+    try {
+      const calendar = await calendarContext(uid, timeZone);
+      await replaceTurns(uid, removeIds, { message: trimmed, timeZone, chatId: activeId, model: pick, calendar });
+      return true;
+    } catch (err) {
+      setError(sendProblem(err));
+      return false;
     } finally {
       setSending(false);
     }
   }
 
+  async function stop(job) {
+    setStopping(job.id);
+    try {
+      await cancelAgentJob(uid, job.id);
+      notify('Stopped. Edit the message or send it again.');
+    } catch {
+      setError('Could not stop that request. It may have just finished.');
+    } finally {
+      setStopping(null);
+    }
+  }
+
+  async function retry(job) {
+    if (job.status === 'cancelled' || job.error?.includes('waited too long')) { await replaceFrom(job, job.message, requestedModel(job.model)); return; }
+    retryAgentJob(uid, job.id).catch(() => setError('Could not resend that message. Check your connection and try again.'));
+  }
+
   async function runAction(action) {
     if (action.tool !== 'create_calendar_event') return executor.run({ id: action.id, name: action.tool, input: action.input });
-    try { await createCalendarEvent(user, action.input, timeZone); return { is_error: false }; }
-    catch (err) { return { is_error: true, content: JSON.stringify({ error: err.message || 'The calendar event could not be saved.' }) }; }
+    try {
+      const { eventId } = await createCalendarEvent(user, action.input, timeZone);
+      return { is_error: false, content: JSON.stringify(eventId ? { undo: { op: 'calendar', eventId } } : {}) };
+    } catch (err) { return { is_error: true, content: JSON.stringify({ error: err.message || 'The calendar event could not be saved.' }) }; }
   }
 
   function mark(jobId, ids, state) {
@@ -533,6 +681,7 @@ function AgentChat({ user }) {
   // Applies the selected changes in order and skips the ones left out. Every
   // selected row shows "Applying" on the click itself, then flips as it lands;
   // Firestore is written twice in all (claim, then record), not per change.
+  // Each applied change keeps what it takes to undo it.
   async function applySelected(job, actions, results) {
     if (applyingRef.current) return;
     applyingRef.current = true;
@@ -549,13 +698,49 @@ function AgentChat({ user }) {
       for (const action of run) {
         if (!claimed.has(action.id)) continue;
         const result = await runAction(action);
-        outcomes[action.id] = result.is_error ? { status: 'failed', error: errorOf(result) } : { status: 'done' };
+        outcomes[action.id] = result.is_error ? { status: 'failed', error: errorOf(result) } : { status: 'done', undo: undoOf(result) };
         mark(job.id, [action.id], outcomes[action.id].status);
       }
       if (Object.keys(outcomes).length) await recordActions(uid, job.id, outcomes, allIds);
+      const landed = Object.values(outcomes).filter(o => o.status === 'done').length;
+      if (landed) notify(`${landed === 1 ? '1 change' : `${landed} changes`} applied.`);
     } catch {
       setError('Those changes could not be recorded. Check the app before trying again.');
       setWorking(prev => Object.fromEntries(Object.entries(prev).filter(([, v]) => v !== 'applying')));
+    } finally {
+      applyingRef.current = false;
+    }
+  }
+
+  // Reverses the applied changes of one reply, newest first (so plan hours
+  // for a subject made in the same reply go before the subject).
+  async function undoApplied(job, actions, results) {
+    if (applyingRef.current) return;
+    applyingRef.current = true;
+    const targets = actions.filter(a => results[a.id]?.status === 'done' && results[a.id].undo).reverse();
+    mark(job.id, targets.map(a => a.id), 'undoing');
+    const outcomes = {};
+    try {
+      for (const action of targets) {
+        const info = results[action.id].undo;
+        try {
+          if (info.op === 'calendar') await deleteCalendarEvent(user, info.eventId);
+          else await executor.undo(info);
+          outcomes[action.id] = { status: 'undone' };
+          mark(job.id, [action.id], 'undone');
+        } catch (err) {
+          const reason = err?.message && err.message.length < 160 ? err.message : 'It could not be saved.';
+          outcomes[action.id] = { status: 'done', undo: info, error: `Not undone: ${reason}` };
+          mark(job.id, [action.id], null);
+        }
+      }
+      await recordActions(uid, job.id, outcomes, actions.map(a => a.id));
+      const undone = Object.values(outcomes).filter(o => o.status === 'undone').length;
+      const kept = targets.length - undone;
+      notify(kept ? `${undone} undone, ${kept} could not be. See the card for why.` : `${undone === 1 ? '1 change' : `${undone} changes`} undone.`);
+    } catch {
+      setError('The undo could not be recorded. Check the app before trying again.');
+      setWorking(prev => Object.fromEntries(Object.entries(prev).filter(([, v]) => v !== 'undoing')));
     } finally {
       applyingRef.current = false;
     }
@@ -579,21 +764,43 @@ function AgentChat({ user }) {
 
   function newChat() {
     setHistoryOpen(false);
-    setConfirmId(null);
+    setEditing(null);
     if (ordered.length) setPicked(newChatId());
   }
 
   function openChat(id) {
     setPicked(id);
-    setConfirmId(null);
+    setEditing(null);
     setHistoryOpen(false);
   }
 
+  const saveMeta = (chat, patch) => saveChatMeta(uid, chat.id, meta[chat.id], patch)
+    .catch(() => setError('Could not save that change to the chat. Check your connection.'));
+
+  function renameChat(chat, title) {
+    saveMeta(chat, { title: title.trim() === chat.autoTitle ? '' : title });
+  }
+
+  function pinChat(chat, on) {
+    saveMeta(chat, { pinned: on, order: on ? arranged.pinned.length : 0 });
+  }
+
+  function moveChat(chatId, to) {
+    saveChatOrder(uid, movePinned(arranged.pinned, chatId, to), meta)
+      .catch(() => setError('Could not save the new order. Check your connection.'));
+  }
+
+  function archiveChat(chat, on) {
+    saveMeta(chat, { archived: on, pinned: on ? false : chat.pinned });
+    if (on && chat.id === activeId) setPicked(newChatId());
+    if (on) notify('Chat archived.', () => saveMeta(chat, { archived: false }));
+  }
+
   async function removeChat(chat) {
-    setConfirmId(null);
     try {
-      await deleteAgentChat(uid, chat.jobs.map(job => job.id));
+      await deleteAgentChat(uid, chat.jobs.map(job => job.id), chat.id);
       if (chat.id === activeId) setPicked(newChatId());
+      notify('Chat deleted.');
     } catch { setError('Could not delete that chat.'); }
   }
 
@@ -610,10 +817,13 @@ function AgentChat({ user }) {
   }
 
   const today = localDateString();
-  const anyWorking = Object.values(working).includes('applying');
-  const shownChats = chats.filter(chat => chatMatches(chat, query));
-  const activeChat = chats.find(chat => chat.id === activeId);
+  const anyWorking = Object.values(working).some(v => v === 'applying' || v === 'undoing');
   const oldWorker = status.version < WORKER_VERSION;
+  const dayStart = new Date(now);
+  dayStart.setHours(0, 0, 0, 0);
+  const day = dayTotals(jobs, dayStart.getTime());
+  const lastId = ordered.at(-1)?.id;
+  const pickedLabel = MODEL_CHOICES.find(choice => choice.id && choice.id === model)?.label.replace('Codex · ', '');
 
   return (
     <Container fluid className="py-4 sf-agent-page">
@@ -622,52 +832,26 @@ function AgentChat({ user }) {
           <h1 className="sf-agent-title">Agent</h1>
           <p className="sf-agent-sub">Plans your day and week, adds to-dos and reminders. Nothing changes until you apply it.</p>
         </div>
-        <StatusPill status={status} open={diagnoseOpen} onClick={() => setDiagnoseOpen(v => !v)} />
+        <div className="sf-agent-header-side">
+          {day.requests > 0 && (
+            <span className="sf-usage-chip" title="Requests sent today, the tokens they used, and what they would cost on the Claude API. Your Claude plan covers them.">
+              <span className="sf-usage-chip-label">Today</span>
+              <span><b>{day.requests}</b> {day.requests === 1 ? 'request' : 'requests'}</span>
+              {day.tokens > 0 && <span><b>{formatTokens(day.tokens)}</b> tokens</span>}
+              {day.costUsd > 0 && <span><b>{formatCost(day.costUsd)}</b> API value</span>}
+            </span>
+          )}
+          <StatusPill status={status} open={diagnoseOpen} onClick={() => setDiagnoseOpen(v => !v)} />
+        </div>
       </header>
 
       {diagnoseOpen && <Diagnose status={status} onClose={() => setDiagnoseOpen(false)} />}
 
       <div className="sf-agent-layout">
         <aside className={`sf-agent-history${historyOpen ? ' is-open' : ''}`} aria-label="Chats">
-          <div className="sf-history-heading"><span>Conversations</span><span>{chats.length}</span></div>
-          <Button variant="outline-secondary" size="sm" className="sf-agent-new" onClick={newChat}>
-            <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M10 4v12M4 10h12" />
-            </svg>
-            New chat
-          </Button>
-          {chats.length > 5 && (
-            <Form.Control type="search" size="sm" className="sf-agent-search" placeholder="Search chats" value={query}
-              onChange={e => setQuery(e.target.value)} aria-label="Search chats" />
-          )}
-          <ul className="sf-agent-chatlist">
-            {shownChats.map(chat => (
-              <li key={chat.id} className={`sf-agent-chatitem${chat.id === activeId ? ' is-active' : ''}`}>
-                {confirmId === chat.id ? (
-                  <div className="sf-agent-confirm" role="alert">
-                    <span>Delete this chat?</span>
-                    <span className="sf-agent-confirm-actions">
-                      <Button size="sm" variant="link" className="sf-linkbtn" onClick={() => setConfirmId(null)}>Cancel</Button>
-                      <Button size="sm" variant="danger" disabled={anyWorking} onClick={() => removeChat(chat)}>Delete</Button>
-                    </span>
-                  </div>
-                ) : (
-                  <>
-                    <button type="button" className="sf-agent-chatbtn" onClick={() => openChat(chat.id)} aria-current={chat.id === activeId ? 'true' : undefined}>
-                      <span className="sf-agent-chattitle">{chat.title}</span>
-                      <span className="sf-agent-chatmeta">{relativeTime(chat.updatedAt, now)}</span>
-                    </button>
-                    <button type="button" className="sf-agent-chatdel" aria-label={`Delete chat: ${chat.title}`} onClick={() => setConfirmId(chat.id)}>
-                      <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4M11.5 9v4" />
-                      </svg>
-                    </button>
-                  </>
-                )}
-              </li>
-            ))}
-            {loaded && !shownChats.length && <li className="sf-agent-chatempty">{query ? 'No chats match.' : 'No chats yet.'}</li>}
-          </ul>
+          <AgentChatList pinned={shown.pinned} recent={shown.recent} archived={shown.archived} activeId={activeId} now={now}
+            loaded={loaded} busy={anyWorking} query={query} onQuery={setQuery} onOpen={openChat} onNew={newChat}
+            onRename={renameChat} onPin={pinChat} onMove={moveChat} onArchive={archiveChat} onDelete={removeChat} />
         </aside>
 
         <section className="sf-agent-chat" aria-label="Conversation">
@@ -677,14 +861,16 @@ function AgentChat({ user }) {
               <span className="visually-hidden">Chats</span>
             </button>
             <span className="sf-agent-chatname">{activeChat?.title || 'New chat'}</span>
+            {activeChat?.archived && <span className="sf-agent-chattag">Archived</span>}
+            <ContextMeter jobs={ordered} />
           </div>
 
           <div className="sf-agent-scroll" ref={scroll.boxRef} onScroll={scroll.onScroll} role="log" aria-label="Conversation with the agent">
             <div className="sf-agent-thread" ref={scroll.innerRef}>
-              {!loaded && <div className="sf-wait" role="status"><Orb active /> Loading your chats…</div>}
+              {!loaded && <div className="sf-wait" role="status"><ThinkingOrb state="working" size={20} /> Loading your chats…</div>}
               {loaded && ordered.length === 0 && (
                 <div className="sf-agent-empty">
-                  <Orb size="lg" />
+                  <ThinkingOrb state="breathing" size={64} aria-label="Agent ready" />
                   <h2 className="sf-agent-empty-title">What should we get done?</h2>
                   <p className="sf-agent-empty-sub">I'll ask what's due first, then plan around it. Each chat starts fresh.</p>
                   <div className="sf-agent-suggestions">
@@ -699,31 +885,68 @@ function AgentChat({ user }) {
                 </div>
               )}
 
-              {ordered.map(job => {
+              {ordered.map((job, index) => {
                 const draft = parseDraft(job.draftJson, { subjectIds, today });
                 const results = parseResults(job.resultsJson);
                 const actions = draft?.actions ?? [];
+                const later = ordered.length - index - 1;
+                const isEditing = editing?.jobId === job.id;
+                const canChange = !waiting && !sending && !anyWorking;
                 return (
                   <div key={job.id} className="sf-turn">
-                    <div className="sf-msg-user">{job.message}</div>
-
-                    {(job.status === 'queued' || job.status === 'processing') && (
-                      <WaitNotice job={job} status={status} onWhy={() => setDiagnoseOpen(true)} />
-                    )}
-                    {job.status === 'error' && (
-                      <div className="sf-msg-error" role="alert">
-                        <Orb />
-                        <div className="sf-msg-error-copy"><strong>Couldn't complete that request</strong><span>{job.error || 'The request failed. Please try again.'}</span></div>
-                        <Button size="sm" variant="outline-secondary" disabled={waiting || sending}
-                          onClick={() => job.error?.includes('waited too long')
-                            ? send(job.message)
-                            : retryAgentJob(uid, job.id).catch(() => setError('Could not resend that message. Check your connection and try again.'))}>Try again</Button>
+                    {isEditing ? (
+                      <form className="sf-msg-edit" onSubmit={async e => {
+                        e.preventDefault();
+                        if (await replaceFrom(job, editing.text)) setEditing(null);
+                      }}>
+                        <Form.Control as="textarea" autoFocus rows={Math.min(8, Math.max(2, editing.text.split('\n').length))} value={editing.text}
+                          maxLength={AGENT_LIMITS.MAX_USER_TEXT_CHARS} aria-label="Edit your message"
+                          onChange={e => setEditing({ jobId: job.id, text: e.target.value })}
+                          onKeyDown={e => { if (e.key === 'Escape') setEditing(null); }} />
+                        <div className="sf-msg-edit-bar">
+                          <span className="sf-msg-edit-note">
+                            {later > 0 ? `Replaces this reply and the ${later === 1 ? 'turn' : `${later} turns`} after it.` : 'Replaces this reply.'} Changes you applied stay.
+                          </span>
+                          <Button size="sm" variant="link" className="sf-linkbtn" onClick={() => setEditing(null)}>Cancel</Button>
+                          <Button size="sm" type="submit" disabled={sending || !editing.text.trim()}>Send</Button>
+                        </div>
+                      </form>
+                    ) : (
+                      <div className="sf-msg-user-wrap">
+                        <div className="sf-msg-user">{job.message}</div>
+                        <div className="sf-msg-tools is-user">
+                          <CopyButton text={job.message} label="Copy message" />
+                          <button type="button" className="sf-toolbtn" aria-label="Edit message" title={canChange ? 'Edit message' : 'Wait for the current reply first'}
+                            disabled={!canChange} onClick={() => setEditing({ jobId: job.id, text: job.message })}>
+                            <IconPencil size={15} />
+                          </button>
+                        </div>
                       </div>
                     )}
 
-                    {(job.status === 'review' || job.status === 'done') && draft && (
+                    {!isEditing && (job.status === 'queued' || job.status === 'processing') && (
+                      <AgentLiveStatus job={job} status={status} stopping={stopping === job.id}
+                        modelName={pickedLabelFor(job.model) || (job.model ? '' : pickedLabel)}
+                        onStop={() => stop(job)} onWhy={() => setDiagnoseOpen(true)} />
+                    )}
+                    {!isEditing && job.status === 'cancelled' && (
+                      <div className="sf-msg-stopped">
+                        <span>You stopped this request.</span>
+                        <button type="button" className="sf-ghostbtn" disabled={!canChange} onClick={() => retry(job)}>
+                          <IconRegenerate size={14} />Send again
+                        </button>
+                      </div>
+                    )}
+                    {!isEditing && job.status === 'error' && (
+                      <JobError job={job} disabled={waiting || sending}
+                        onRetry={() => retry(job)}
+                        onRetryWith={alias => replaceFrom(job, job.message, alias)}
+                        onMacStatus={() => setDiagnoseOpen(true)} />
+                    )}
+
+                    {!isEditing && (job.status === 'review' || job.status === 'done') && draft && (
                       <div className="sf-msg-agent">
-                        <Orb />
+                        <span className="sf-msg-avatar"><ThinkingOrb state="composing" size={20} paused aria-label="Agent" /></span>
                         <div className="sf-msg-agent-body">
                           {draft.reply && <div className="sf-msg-agent-text">{draft.reply}</div>}
                           {actions.length > 0 && (
@@ -731,14 +954,22 @@ function AgentChat({ user }) {
                               subjectName={subjectName} subjectOf={subjectOf} deselected={off[job.id] ?? NO_OFF}
                               onToggle={actionId => toggle(job.id, actionId)}
                               onApply={() => applySelected(job, actions, results)}
-                              onSkipAll={() => skipAll(job, actions, results)} />
+                              onSkipAll={() => skipAll(job, actions, results)}
+                              onUndo={() => undoApplied(job, actions, results)} />
                           )}
-                          {(isAnsweredModel(job.model) || draft.dropped > 0) && (
-                            <div className="sf-msg-agent-meta">
-                              {isAnsweredModel(job.model) && <span>{modelLabel(job.model)}</span>}
-                              {draft.dropped > 0 && <span>{draft.dropped === 1 ? '1 change left out: the app couldn\'t accept it' : `${draft.dropped} changes left out: the app couldn't accept them`}</span>}
-                            </div>
-                          )}
+                          <div className="sf-msg-tools">
+                            <UsageLine job={job} />
+                            {draft.dropped > 0 && <span className="sf-msg-dropped">{draft.dropped === 1 ? '1 change left out: the app couldn\'t accept it' : `${draft.dropped} changes left out: the app couldn't accept them`}</span>}
+                            <span className="sf-msg-tools-actions">
+                              {draft.reply && <CopyButton text={draft.reply} label="Copy reply" />}
+                              {job.id === lastId && (
+                                <button type="button" className="sf-toolbtn" aria-label="Regenerate reply" title={canChange ? 'Ask again for a new reply' : 'Wait for the current reply first'}
+                                  disabled={!canChange} onClick={() => replaceFrom(job, job.message)}>
+                                  <IconRegenerate size={15} />
+                                </button>
+                              )}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -749,10 +980,17 @@ function AgentChat({ user }) {
           </div>
 
           <div className="sf-agent-composer-wrap">
+            {notice && (
+              <div key={notice.id} className="sf-agent-toast" role="status">
+                <IconCheck size={13} />
+                <span>{notice.text}</span>
+                {notice.undo && <button type="button" className="sf-linkbtn" onClick={() => { notice.undo(); setNotice(null); }}>Undo</button>}
+              </div>
+            )}
             {error && <Alert variant="warning" className="py-2 mb-2" dismissible onClose={() => setError(null)}>{error}</Alert>}
             <Form onSubmit={e => { e.preventDefault(); send(input); }} className="sf-composer">
               <Form.Control as="textarea" rows={Math.min(6, Math.max(1, input.split('\n').length))} value={input} maxLength={AGENT_LIMITS.MAX_USER_TEXT_CHARS}
-                placeholder={waiting ? 'Waiting for the answer…' : 'Plan my day, add a task, set a reminder…'}
+                placeholder={waiting ? 'Working on your last message…' : 'Plan my day, add a task, set a reminder…'}
                 onChange={e => setInput(e.target.value)} disabled={sending || waiting}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }}
                 aria-label="Message the agent" className="sf-composer-input" />
@@ -767,13 +1005,21 @@ function AgentChat({ user }) {
                     <optgroup label="Codex">{MODEL_CHOICES.filter(choice => choice.id.startsWith('gpt-')).map(choice => <option key={choice.id} value={choice.id}>{choice.label.replace('Codex · ', '')}</option>)}</optgroup>
                   </select>
                 </label>
-                {oldWorker && model && <span className="sf-composer-note">Needs the updated Mac worker</span>}
+                {oldWorker && <span className="sf-composer-note">Restart the Mac worker for usage and Stop</span>}
                 <span className="sf-composer-hint">Enter to send · Shift+Enter for a new line</span>
-                <button type="submit" className="sf-send" aria-label="Send message" disabled={sending || waiting || !input.trim()}>
-                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M10 16V4M5 9l5-5 5 5" />
-                  </svg>
-                </button>
+                {waiting ? (
+                  <button type="button" className="sf-send is-stop" aria-label="Stop the reply" disabled={stopping === running.id} onClick={() => stop(running)}>
+                    <IconStop size={16} />
+                  </button>
+                ) : (
+                  <button type="submit" className="sf-send" aria-label="Send message" disabled={sending || !input.trim()}>
+                    {sending ? <Spinner animation="border" size="sm" /> : (
+                      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M10 16V4M5 9l5-5 5 5" />
+                      </svg>
+                    )}
+                  </button>
+                )}
               </div>
             </Form>
           </div>
@@ -781,4 +1027,15 @@ function AgentChat({ user }) {
       </div>
     </Container>
   );
+}
+
+// The picked model's short name for a request still waiting ('' for the default).
+function pickedLabelFor(id) {
+  const choice = MODEL_CHOICES.find(item => item.id && item.id === requestedModel(id));
+  return choice ? choice.label.replace('Codex · ', '') : '';
+}
+
+// The undo data a successful change returned, if any.
+function undoOf(result) {
+  try { return JSON.parse(result.content)?.undo || undefined; } catch { return undefined; }
 }

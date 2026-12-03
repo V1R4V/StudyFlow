@@ -66,7 +66,20 @@ export async function createCalendarEvent(user, input, timeZone) {
     if (response.status === 401 || response.status === 403) disconnectCalendar();
     throw new Error(response.status === 401 || response.status === 403 ? 'Calendar access expired or was denied. Reconnect it in Settings.' : `Google Calendar could not save the event (HTTP ${response.status}).`);
   }
-  return { saved: true };
+  const event = await response.json().catch(() => null);
+  return { saved: true, eventId: typeof event?.id === 'string' ? event.id : '' };
+}
+
+// Undo for an event the agent added. Already deleted (404, 410) counts as done.
+export async function deleteCalendarEvent(user, eventId) {
+  if (!calendarConnected(user?.uid)) throw new Error('Connect Google Calendar in Settings to undo this event.');
+  const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${connection.token}` },
+  });
+  if (response.ok || response.status === 404 || response.status === 410) return;
+  if (response.status === 401 || response.status === 403) disconnectCalendar();
+  throw new Error(response.status === 401 || response.status === 403 ? 'Calendar access expired. Reconnect it in Settings, then undo again.' : `Google Calendar could not remove the event (HTTP ${response.status}).`);
 }
 
 // The next 14 days of the primary calendar as busy time for the agent, as the

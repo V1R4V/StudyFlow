@@ -56,3 +56,49 @@ export function chatMatches(chat, query) {
   return chat.title.toLowerCase().includes(needle)
     || chat.jobs.some(job => String(job.message || '').toLowerCase().includes(needle));
 }
+
+// What the student sets on a chat (name, pin, place, archived), stored in
+// agentChats/{chatId} by chatMeta.js.
+export const CHAT_TITLE_MAX = 80;
+
+// A whole document, so the rules can check every field on every write.
+export function metaDoc(current = {}, patch = {}) {
+  const next = { ...current, ...patch };
+  return {
+    title: String(next.title ?? '').replace(/\s+/g, ' ').trim().slice(0, CHAT_TITLE_MAX),
+    pinned: next.pinned === true,
+    order: Number.isFinite(next.order) ? next.order : 0,
+    archived: next.archived === true,
+  };
+}
+
+// chats: from groupChats (newest first). Pinned chats keep the student's
+// order; recent ones stay newest first; archived ones are set aside.
+export function arrangeChats(chats, meta = {}) {
+  const all = chats.map(chat => {
+    const m = meta[chat.id] || {};
+    return {
+      ...chat,
+      autoTitle: chat.title,
+      title: typeof m.title === 'string' && m.title.trim() ? m.title.trim() : chat.title,
+      pinned: m.pinned === true,
+      archived: m.archived === true,
+      order: Number.isFinite(m.order) ? m.order : 0,
+    };
+  });
+  const shown = all.filter(chat => !chat.archived);
+  return {
+    pinned: shown.filter(chat => chat.pinned).sort((a, b) => a.order - b.order || b.updatedAt - a.updatedAt),
+    recent: shown.filter(chat => !chat.pinned),
+    archived: all.filter(chat => chat.archived),
+  };
+}
+
+// Moves chatId to index `to` in the pinned list (adding it if it wasn't
+// pinned) and returns the new [chatId, order] pairs that differ from before.
+export function movePinned(pinned, chatId, to) {
+  const ids = pinned.map(chat => chat.id).filter(id => id !== chatId);
+  ids.splice(Math.max(0, Math.min(ids.length, to)), 0, chatId);
+  const before = new Map(pinned.map(chat => [chat.id, chat.order]));
+  return ids.map((id, order) => [id, order]).filter(([id, order]) => before.get(id) !== order);
+}
