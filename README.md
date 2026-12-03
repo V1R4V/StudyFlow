@@ -106,7 +106,8 @@ browser stays there and moves into their account when they join.
 
    Add `--dry-run` first to see the count without writing anything.
 2. Deploy the rules: `firebase deploy --only firestore:rules`
-3. Merge. (The app works with either rules version: until step 2, it lets everyone in as before.)
+The app works with either rules version: until step 2, signed-in accounts get in as before, so the
+code can go live before the rules do.
 
 `node scripts/invites.mjs check ...` counts accounts without access, and `node scripts/invites.mjs make ...`
 makes a code without opening the app.
