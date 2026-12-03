@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  OFFLINE_AFTER_MS, ago, describeSleep, explainOffline, judgeStatus, parseLaunchctl, parsePmset, parsePmsetLog,
+  OFFLINE_AFTER_MS, accountAdvice, ago, describeSleep, explainOffline, judgeStatus, logShowsOldWorker, looksLikeSchoolOrWork,
+  ownerEmail, parseLaunchctl, parsePmset, parsePmsetLog,
 } from '../worker/diagnose.mjs';
 import { GCLOUD_TIMEOUT_MS, gcloudToken } from '../worker/gcloud.mjs';
 import { workerProblem } from '../worker/guard.mjs';
@@ -121,4 +122,36 @@ test('model picker: only known aliases go to the worker', () => {
   assert.equal(isAnsweredModel('haiku'), false);
   assert.equal(modelLabel('claude-sonnet-5-5'), 'Sonnet 5.5');
   assert.equal(modelLabel('claude-opus-4-8-20260101'), 'Opus 4.8');
+});
+
+test('a lapsed school sign-in is named as the cause, without gcloud output', async () => {
+  const lapsed = Object.assign(new Error('Command failed: gcloud auth print-access-token'), {
+    stderr: 'ERROR: (gcloud.auth.print-access-token) There was a problem refreshing your current auth tokens: Reauthentication failed. cannot prompt during non-interactive execution.',
+  });
+  await assert.rejects(gcloudToken('student@school.edu', { run: async () => { throw lapsed; } }), error => {
+    assert.equal(error.reauth, true);
+    assert.match(error.message, /sign in again/);
+    assert.doesNotMatch(error.message, /refreshing your current/);
+    return true;
+  });
+  assert.match(workerProblem(new Error('Google sign-in failed: Google wants this account to sign in again')), /gcloud auth login/);
+  assert.match(explainOffline({ statusOk: false, signInFailed: true, launchd: { loaded: true, state: 'running' } }), /can't sign in to Google/);
+});
+
+test('doctor advice: school accounts and a fresh sign-in', () => {
+  assert.equal(looksLikeSchoolOrWork('student@school.edu'), true);
+  assert.equal(looksLikeSchoolOrWork('someone@uni.ac.uk'), true);
+  assert.equal(looksLikeSchoolOrWork('someone@gmail.com'), false);
+  assert.equal(accountAdvice({ account: 'someone@gmail.com', reauth: false }), null);
+  assert.match(accountAdvice({ account: 'someone@gmail.com', reauth: true }), /needs a fresh sign-in/);
+  assert.match(accountAdvice({ account: 'student@school.edu', reauth: false }), /personal Google account/);
+});
+
+test('doctor reads the served login and spots the old worker in the log', () => {
+  assert.equal(ownerEmail({ users: [{ localId: 'abc', email: 'a@example.com' }] }, 'abc'), 'a@example.com');
+  assert.equal(ownerEmail({ users: [{ localId: 'other', email: 'b@example.com' }] }, 'abc'), null);
+  assert.equal(ownerEmail({}, 'abc'), null);
+  const oldLine = 'Worker cannot reach Firestore: 1 CANCELLED: Getting metadata from plugin failed with error: Command failed: gcloud auth print-access-token --account=x';
+  assert.equal(logShowsOldWorker(`a\nb\n${oldLine}`), true);
+  assert.equal(logShowsOldWorker(`${oldLine}\nStudyFlow agent worker 2 started.\nok\nok`), false);
 });
