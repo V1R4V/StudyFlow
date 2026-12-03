@@ -4159,19 +4159,86 @@
   font-size: 0.78rem;
 }
 
-.sf-rem-meta-item,
-.sf-rem-subject {
+.sf-rem-meta-item {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
 }
 
+/* Subject as a tinted pill in its own colour, readable in both themes. */
+.sf-rem-subject {
+  --subject: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.12rem 0.55rem 0.12rem 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--subject) 34%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--subject) 14%, transparent);
+  color: color-mix(in srgb, var(--subject) 42%, var(--text-dark));
+  font-weight: 600;
+  line-height: 1.35;
+}
+
 .sf-rem-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
   display: inline-block;
+  background: var(--subject, var(--primary));
+}
+
+.sf-rem-prio-pill {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.sf-rem-prio-pill.is-high { background: var(--danger-tint); color: var(--danger-text); }
+.sf-rem-prio-pill.is-medium { background: color-mix(in srgb, var(--warning) 11%, transparent); color: var(--warning-text); }
+.sf-rem-prio-pill.is-low { background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info-text); }
+
+/* The row's main action stays visible; the quicker date/time/delete ones sit quieter. */
+.sf-rem-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dark);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.sf-rem-edit:active { transform: scale(0.97); }
+.sf-rem-edit:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (hover: hover) {
+  .sf-rem-edit:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); background: var(--primary-tint); color: var(--primary); }
+}
+.sf-rem-row.is-selected .sf-rem-edit { border-color: var(--primary); color: var(--primary); }
+@media (max-width: 767.98px) {
+  .sf-rem-edit { justify-content: center; min-width: 2.75rem; min-height: 2.75rem; padding: 0; }
+  .sf-rem-edit span { display: none; }
+}
+
+/* Where the task came from: only Canvas is marked. */
+.sf-rem-source {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--muted-strong) 40%, transparent);
+  border-radius: 0.3rem;
+  color: var(--muted-strong);
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  vertical-align: 0.12em;
 }
 
 .sf-rem-row-end {
@@ -4181,7 +4248,7 @@
 }
 
 .sf-rem-row-action {
-  opacity: 0;
+  opacity: 0.55;
   transition: opacity 0.15s ease;
 }
 
@@ -4218,7 +4285,7 @@
 }
 
 .sf-rem-when {
-  color: var(--primary);
+  color: color-mix(in srgb, var(--primary) 80%, var(--text-dark));
   font-size: 0.8rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

@@ -35,7 +35,8 @@ export function watchAgentJobs(uid, onChange, onError) {
 // model: the alias picked on the page ('' or left out = the worker's default).
 // Until the worker answers, a job's model field holds that pick; the worker
 // then replaces it with the id of the model that answered.
-export async function queueAgentJob(uid, { message, timeZone, chatId, model }) {
+// calendar: the JSON from calendarContext(), or '' when Calendar isn't connected.
+export async function queueAgentJob(uid, { message, timeZone, chatId, model, calendar = '' }) {
   const now = serverTimestamp();
   const picked = requestedModel(model);
   const ref = await addDoc(jobsRef(uid), {
@@ -43,7 +44,7 @@ export async function queueAgentJob(uid, { message, timeZone, chatId, model }) {
     ...(picked ? { model: picked } : {}),
     status: 'queued',
     message: message.slice(0, AGENT_LIMITS.MAX_USER_TEXT_CHARS),
-    context: { timeZone: String(timeZone || 'UTC').slice(0, 64) },
+    context: { timeZone: String(timeZone || 'UTC').slice(0, 64), ...(calendar ? { calendar } : {}) },
     draftJson: '',
     resultsJson: '',
     error: '',
@@ -68,37 +69,41 @@ export async function deleteAgentChat(uid, jobIds) {
   await batch.commit();
 }
 
-// Claims one proposed change before it runs. Returns false if it was already
-// claimed or decided (another tab, or a double click), so it never runs twice.
-export async function claimAction(uid, jobId, actionId) {
+// One transaction on the job's results. change(results) edits them in place and
+// returns what the caller gets back; the job is done once every action in
+// allIds has an outcome.
+function updateResults(uid, jobId, allIds, change) {
   return runTransaction(db, async tx => {
     const snap = await tx.get(jobRef(uid, jobId));
     const job = snap.data();
-    if (!job || job.archived || job.status !== 'review') return false;
+    if (!job || job.archived || job.status !== 'review') return null;
     const results = parseResults(job.resultsJson);
-    if (results[actionId]) return false;
-    results[actionId] = { status: 'applying' };
-    tx.update(snap.ref, { resultsJson: JSON.stringify(results), updatedAt: serverTimestamp() });
-    return true;
+    const out = change(results);
+    const finished = allIds.every(id => results[id] && results[id].status !== 'applying');
+    tx.update(snap.ref, { resultsJson: JSON.stringify(results), status: finished ? 'done' : 'review', updatedAt: serverTimestamp() });
+    return out;
   });
 }
 
-// Records how a change ended. allIds: every action in the proposal, so the
-// job is marked done once each has an outcome.
-export async function recordAction(uid, jobId, actionId, outcome, allIds) {
-  return runTransaction(db, async tx => {
-    const snap = await tx.get(jobRef(uid, jobId));
-    const job = snap.data();
-    if (!job || job.archived || job.status !== 'review') return false;
-    const results = parseResults(job.resultsJson);
-    if (outcome.status === 'skipped' && results[actionId]) return false;
-    results[actionId] = outcome.error ? { status: outcome.status, error: String(outcome.error).slice(0, 200) } : { status: outcome.status };
-    const finished = allIds.every(id => results[id] && results[id].status !== 'applying');
-    tx.update(snap.ref, {
-      resultsJson: JSON.stringify(results),
-      status: finished ? 'done' : 'review',
-      updatedAt: serverTimestamp(),
-    });
+// Claims the changes to run and skips the ones left out, in one write. Returns
+// the ids this tab now owns: one already claimed or decided (another tab, an
+// earlier click) is left out, so a change never runs twice.
+export async function claimActions(uid, jobId, runIds, skipIds, allIds) {
+  const claimed = await updateResults(uid, jobId, allIds, results => {
+    const mine = runIds.filter(id => !results[id]);
+    for (const id of mine) results[id] = { status: 'applying' };
+    for (const id of skipIds) if (!results[id]) results[id] = { status: 'skipped' };
+    return mine;
+  });
+  return claimed || [];
+}
+
+// Records how each claimed change ended. outcomes: { [actionId]: { status, error? } }.
+export function recordActions(uid, jobId, outcomes, allIds) {
+  return updateResults(uid, jobId, allIds, results => {
+    for (const [id, { status, error }] of Object.entries(outcomes)) {
+      results[id] = error ? { status, error: String(error).slice(0, 200) } : { status };
+    }
     return true;
   });
 }

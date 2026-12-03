@@ -14,6 +14,7 @@ export const IconClose = props => <Svg {...props}><path d="M5.5 5.5l9 9M14.5 5.5
 export const IconNote = props => <Svg {...props}><path d="M5 3.5h7l3 3v10H5z" /><path d="M8 10h4M8 13h4" /></Svg>;
 export const IconList = props => <Svg {...props}><path d="M8.5 6h7M8.5 10h7M8.5 14h7" /><path d="M4.5 6h.01M4.5 10h.01M4.5 14h.01" strokeWidth={2.6} /></Svg>;
 export const IconRepeat = props => <Svg {...props}><path d="M4 9V8a3 3 0 0 1 3-3h8l-2.5-2.5M16 11v1a3 3 0 0 1-3 3H5l2.5 2.5" /></Svg>;
+export const IconPencil = props => <Svg {...props}><path d="M12.5 4.5l3 3L7 16H4v-3z" /><path d="M10.5 6.5l3 3" /></Svg>;
 export const IconTrash = props => <Svg {...props}><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6" /></Svg>;
 export const IconSearch = props => <Svg {...props}><circle cx="9" cy="9" r="5" /><path d="M13 13l3.5 3.5" /></Svg>;
 export const IconBell = props => (

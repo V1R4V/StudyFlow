@@ -3,9 +3,9 @@ import { Dropdown } from 'react-bootstrap';
 import { DateMenu, TimeMenu } from './ReminderPills';
 import { isOverdue, dayLabel, formatTime } from '../utils/reminders';
 import { localDateString } from '../utils/sessions';
-import { IconCheck, IconList, IconRepeat, IconCalendar, IconClock, IconTrash } from './ReminderIcons';
+import { IconCheck, IconList, IconRepeat, IconCalendar, IconClock, IconTrash, IconPencil } from './ReminderIcons';
 
-const PRIORITY_MARK = { low: '!', medium: '!!', high: '!!!' };
+const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
 const COMPLETE_DELAY_MS = 320;
 
 // Returns [datePart, timePart]; either may be empty. Kept separate so a
@@ -74,21 +74,20 @@ export default function ReminderRow({ reminder, subject, now, today, showDate = 
 
       <button type="button" className="sf-rem-main" onClick={() => onSelect?.(reminder.key)} aria-current={selected || undefined}>
         <span className="sf-rem-title">
-          {PRIORITY_MARK[reminder.priority] && (
-            <span className={`sf-rem-prio sf-rem-prio-${reminder.priority}`} aria-label={`${reminder.priority} priority`}>
-              {PRIORITY_MARK[reminder.priority]}
-            </span>
-          )}
           {reminder.title}
+          {reminder.source === 'canvas' && <span className="sf-rem-source" title="From Canvas">Canvas</span>}
         </span>
         {subnote && <span className="sf-rem-subnote">{subnote}</span>}
-        {(subject || reminder.checklist.length > 0 || reminder.repeat !== 'none') && (
+        {(subject || PRIORITY_LABEL[reminder.priority] || reminder.checklist.length > 0 || reminder.repeat !== 'none') && (
           <span className="sf-rem-meta">
             {subject && (
-              <span className="sf-rem-subject">
-                <span className="sf-rem-dot" style={{ background: subject.color }} aria-hidden="true" />
+              <span className="sf-rem-subject" style={{ '--subject': subject.color || 'var(--primary)' }}>
+                <span className="sf-rem-dot" aria-hidden="true" />
                 {subject.name}
               </span>
+            )}
+            {PRIORITY_LABEL[reminder.priority] && (
+              <span className={`sf-rem-prio-pill is-${reminder.priority}`}>{PRIORITY_LABEL[reminder.priority]} priority</span>
             )}
             {reminder.checklist.length > 0 && (
               <span className="sf-rem-meta-item" aria-label={`${checklistDone} of ${reminder.checklist.length} subtasks done`}>
@@ -103,6 +102,12 @@ export default function ReminderRow({ reminder, subject, now, today, showDate = 
       </button>
 
       <span className="sf-rem-row-end">
+        {editable && onSelect && (
+          <button type="button" className="sf-rem-edit" onClick={() => onSelect(reminder.key)}
+            aria-label={`Edit "${reminder.title}"`}>
+            <IconPencil size={14} /><span>Edit</span>
+          </button>
+        )}
         {editable && onSchedule && (
           <>
             <ActionMenu icon={<IconCalendar size={15} />} label={`Change date of "${reminder.title}"`}>

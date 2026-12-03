@@ -86,6 +86,8 @@ export function buildSnapshot({ subjects = [], sessions = [], planEntries = [], 
         due_time: r.dueTime || null,
         priority: r.priority || 'none',
         subject_id: r.subjectId || null,
+        source: r.source === 'canvas' ? 'canvas' : 'app',
+        ...(r.source === 'canvas' && r.sourceId ? { canvas_id: String(r.sourceId) } : {}),
       })),
   };
 }

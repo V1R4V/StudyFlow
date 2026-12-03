@@ -6,7 +6,7 @@ import { availableTimeZones, deviceTimeZone } from '../utils/timeZone';
 import { useTheme } from '../context/ThemeContext';
 import Icon from '../components/Icon';
 import { useAuthContext } from '../context/AuthContext';
-import { calendarConnected, connectCalendar, disconnectCalendar } from '../agent/calendarConnection';
+import { calendarAccount, calendarConnected, connectCalendar, disconnectCalendar, prepareCalendar } from '../agent/calendarConnection';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 
@@ -20,6 +20,8 @@ export default function Settings() {
   const [calendarOn, setCalendarOn] = useState(() => calendarConnected(user?.uid));
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarError, setCalendarError] = useState('');
+  const [calendarEmail, setCalendarEmail] = useState(() => calendarAccount(user?.uid));
+  useEffect(() => { prepareCalendar().catch(() => {}); }, []);
   const [canvasOn, setCanvasOn] = useState(false);
   const [canvasError, setCanvasError] = useState('');
   useEffect(() => {
@@ -31,10 +33,10 @@ export default function Settings() {
     catch { setCanvasError('Could not save the Canvas setting. Try again.'); }
   }
   async function toggleCalendar() {
-    if (calendarOn) { disconnectCalendar(); setCalendarOn(false); setCalendarError(''); return; }
+    if (calendarOn) { disconnectCalendar(); setCalendarOn(false); setCalendarEmail(''); setCalendarError(''); return; }
     setCalendarBusy(true); setCalendarError('');
-    try { await connectCalendar(user); setCalendarOn(true); }
-    catch { setCalendarError('Could not connect Google Calendar. Allow Calendar access in the Google sign-in window and try again.'); }
+    try { await connectCalendar(user); setCalendarOn(true); setCalendarEmail(calendarAccount(user?.uid)); }
+    catch (error) { setCalendarError(error?.message || 'Could not connect Google Calendar. Try again.'); }
     finally { setCalendarBusy(false); }
   }
   const [saveError, setSaveError] = useState('');
@@ -84,11 +86,11 @@ export default function Settings() {
       <Card className="mb-4">
         <Card.Header>Google Calendar</Card.Header>
         <Card.Body>
-          <p>Allow the Agent to propose calendar events. Events are created only when you apply them.</p>
+          <p>Choose a Google account for Calendar. It can be different from your StudyFlow sign-in. Events are created only when you apply them.</p>
           <button type="button" className="btn btn-outline-primary" onClick={toggleCalendar} disabled={calendarBusy}>
             {calendarBusy ? 'Connecting…' : calendarOn ? 'Disconnect Google Calendar' : 'Connect Google Calendar'}
           </button>
-          <p role="status" className="small text-muted mt-2 mb-0">{calendarOn ? 'Connected for this browser session.' : 'Not connected. You may need to reconnect after closing or refreshing this page.'}</p>
+          <p role="status" className="small text-muted mt-2 mb-0">{calendarOn ? `Connected${calendarEmail ? ` as ${calendarEmail}` : ''} for this browser session.` : 'Not connected. You may need to reconnect after closing or refreshing this page.'}</p>
           {calendarError && <p role="alert" className="small text-danger mt-2 mb-0">{calendarError}</p>}
         </Card.Body>
       </Card>
