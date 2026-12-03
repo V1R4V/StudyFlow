@@ -35,7 +35,7 @@ export default function AgentLiveStatus({ job, status, modelName, onStop, onWhy,
   if (offline) {
     return (
       <div className="sf-live is-offline" role="status">
-        <ThinkingOrb state="breathing" size={20} paused aria-label="Waiting" />
+        <ThinkingOrb state="breathing" size={20} aria-label="Waiting" />
         <span className="sf-live-copy">
           <strong>Waiting for your Mac</strong>
           <span>It's {status.errored ? 'reporting an error' : 'offline'}, so this runs once it's back.</span>

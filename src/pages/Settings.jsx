@@ -1,17 +1,26 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Card, Container } from 'react-bootstrap';
-import { Select, SegmentedControl } from '@mantine/core';
+import { Container } from 'react-bootstrap';
+import { Select, SegmentedControl, Switch } from '@mantine/core';
 import { useTimeZone } from '../hooks/useTimeZone';
 import { availableTimeZones, deviceTimeZone } from '../utils/timeZone';
 import { useTheme } from '../context/ThemeContext';
-import Icon from '../components/Icon';
 import { useAuthContext } from '../context/AuthContext';
 import { calendarAccount, calendarConnected, connectCalendar, disconnectCalendar, prepareCalendar } from '../agent/calendarConnection';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
+import CopyButton from '../components/CopyButton';
+import { IconCalendar, IconClock, IconList } from '../components/ReminderIcons';
+import '../styles/settings.css';
 
 // Loaded only for admins.
 const InviteAdmin = lazy(() => import('../components/InviteAdmin'));
+
+// Saves the Canvas token to a private file on the worker Mac without echoing it.
+const CANVAS_TOKEN_COMMAND = `mkdir -p ~/.config/studyflow
+umask 077
+read -s 'studyflow_canvas_token?Canvas access token: '
+printf '%s' "$studyflow_canvas_token" > ~/.config/studyflow/canvas-token
+unset studyflow_canvas_token`;
 
 export default function Settings() {
   const { preference, timeZone, setPreference } = useTimeZone();
@@ -26,7 +35,7 @@ export default function Settings() {
   const [canvasError, setCanvasError] = useState('');
   useEffect(() => {
     if (!user?.uid) return undefined;
-    return onSnapshot(doc(db, 'studyflow_v1', user.uid), snap => setCanvasOn(snap.data()?.agentCanvasEnabled === true), () => setCanvasError('Could not load Canvas settings.'));
+    return onSnapshot(doc(db, 'studyflow_v1', user.uid), snap => setCanvasOn(snap.data()?.agentCanvasEnabled === true), () => setCanvasError('Could not load the Canvas setting.'));
   }, [user?.uid]);
   async function toggleCanvas() {
     try { await setDoc(doc(db, 'studyflow_v1', user.uid), { agentCanvasEnabled: !canvasOn }, { merge: true }); setCanvasError(''); }
@@ -44,56 +53,96 @@ export default function Settings() {
   function changeTimeZone(value) {
     if (!value) return;
     try { setPreference(value); setSaveError(''); }
-    catch { setSaveError('This browser could not save your preference. Please allow site storage and try again.'); }
+    catch { setSaveError('This browser could not save your time zone. Allow site storage and try again.'); }
   }
   return (
-    <Container fluid className="py-4 sf-settings-page">
-      <h1 className="mb-1">Settings</h1>
-      <p className="text-muted mb-4">Make this workspace feel right for you.</p>
-      <Card className="mb-4">
-        <Card.Header className="d-flex align-items-center gap-2"><Icon name="globe" /> Session times</Card.Header>
-        <Card.Body>
-          <Select className="sf-library-field" label="Session time zone"
-            description="Search a city or region anywhere in the world."
-            searchable allowDeselect={false} value={preference} onChange={changeTimeZone}
-            data={[{ value: 'automatic', label: `Use device time zone (${deviceTimeZone()})` }, ...zones.map(zone => ({ value: zone, label: zone.replaceAll('_', ' ') }))]}
-            nothingFoundMessage="No matching time zone. Try a nearby major city." maxDropdownHeight={240}
-            leftSection={<Icon name="globe" size={18} />} />
-          {saveError && <p role="alert" className="text-danger small mt-2">{saveError}</p>}
-          <p className="small text-muted mt-3 mb-2" role="status">Session times are shown in <strong>{timeZone.replaceAll('_', ' ')}</strong>.</p>
-          <p className="small text-muted mb-0">Applies to session review, history and hourly statistics. Your recorded instants and focused time stay the same. Study dates, plans and reminders follow your device time zone.</p>
-        </Card.Body>
-      </Card>
-      <Card className="mb-4">
-        <Card.Header>Canvas LMS · UW–Madison</Card.Header>
-        <Card.Body>
-          <p>Let the Mac worker read upcoming Canvas assignments and include them in the information sent to your chosen model. The Agent cannot make changes in Canvas.</p>
-          <button type="button" className="btn btn-outline-primary" onClick={toggleCanvas} disabled={!user} aria-pressed={canvasOn}>{canvasOn ? 'Turn Canvas off' : 'Turn Canvas on'}</button>
-          <p className="small text-muted mt-2 mb-0">{canvasOn ? 'On' : 'Off'} · Requires a Canvas access token saved on your Mac at <code>~/.config/studyflow/canvas-token</code>. Keep this token private; do not paste it into chat.</p>
-          <p className="small text-muted mt-2 mb-0">Create a token in Canvas under Account → Settings → Approved Integrations. See the StudyFlow README for the Mac setup command.</p>
-          {canvasError && <p role="alert" className="small text-danger mt-2 mb-0">{canvasError}</p>}
-        </Card.Body>
-      </Card>
-      <Card>
-        <Card.Header className="d-flex align-items-center gap-2"><Icon name="sun" /> Appearance</Card.Header>
-        <Card.Body>
-          <p id="appearance-label" className="form-label">Color theme</p>
-          <SegmentedControl aria-labelledby="appearance-label" value={theme} onChange={value => { if (value !== theme) toggleTheme(); }}
-            data={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
-        </Card.Body>
-      </Card>
-      <p className="small text-muted mt-3">Preferences are saved automatically in this browser.</p>
-      <Card className="mb-4">
-        <Card.Header>Google Calendar</Card.Header>
-        <Card.Body>
-          <p>Choose a Google account for Calendar. It can be different from your StudyFlow sign-in. Events are created only when you apply them.</p>
-          <button type="button" className="btn btn-outline-primary" onClick={toggleCalendar} disabled={calendarBusy}>
-            {calendarBusy ? 'Connecting…' : calendarOn ? 'Disconnect Google Calendar' : 'Connect Google Calendar'}
-          </button>
-          <p role="status" className="small text-muted mt-2 mb-0">{calendarOn ? `Connected${calendarEmail ? ` as ${calendarEmail}` : ''} for this browser session.` : 'Not connected. You may need to reconnect after closing or refreshing this page.'}</p>
-          {calendarError && <p role="alert" className="small text-danger mt-2 mb-0">{calendarError}</p>}
-        </Card.Body>
-      </Card>
+    <Container fluid className="py-4 sf-settings">
+      <header className="sf-set-head">
+        <h1 className="sf-set-title">Settings</h1>
+        <p className="sf-set-sub">What the Agent can read, which time zone sessions use, and how StudyFlow looks.</p>
+      </header>
+
+      <section className="sf-set-group" aria-labelledby="set-connections">
+        <h2 id="set-connections" className="sf-set-label">Connections</h2>
+        <div className="sf-set-card">
+          <div className="sf-set-row">
+            <span className="sf-set-icon" aria-hidden="true"><IconList size={18} /></span>
+            <div className="sf-set-text">
+              <span id="set-canvas" className="sf-set-name">Canvas assignments</span>
+              <span className="sf-set-desc">The Agent reads upcoming UW–Madison assignments through your Mac. It can't change anything in Canvas.</span>
+            </div>
+            <Switch className="sf-set-switch" checked={canvasOn} onChange={toggleCanvas} disabled={!user} aria-labelledby="set-canvas"
+              label={canvasOn ? 'On' : 'Off'} labelPosition="left" />
+          </div>
+          {canvasError && <p role="alert" className="sf-set-error">{canvasError}</p>}
+          <details className="sf-set-guide">
+            <summary>Set up Canvas on your Mac</summary>
+            <ol className="sf-set-steps">
+              <li>In Canvas, open <b>Account → Settings → Approved Integrations</b> and create a new access token.</li>
+              <li>
+                On the Mac that runs the worker, paste this into Terminal, then paste the token when asked. It stays hidden while you paste.
+                <div className="sf-set-code">
+                  <pre><code>{CANVAS_TOKEN_COMMAND}</code></pre>
+                  <CopyButton text={CANVAS_TOKEN_COMMAND} label="Copy command" />
+                </div>
+              </li>
+              <li>Turn Canvas on above. While it's on, course names, assignment titles and due dates go to the model you pick.</li>
+            </ol>
+            <p className="sf-set-note">The token stays in a private file on your Mac, never in StudyFlow. Don't paste it into a chat.</p>
+          </details>
+
+          <div className="sf-set-row">
+            <span className="sf-set-icon" aria-hidden="true"><IconCalendar size={18} /></span>
+            <div className="sf-set-text">
+              <span className="sf-set-name">
+                Google Calendar
+                {calendarOn && <span className="sf-set-state"><span className="sf-set-dot" aria-hidden="true" />Connected</span>}
+              </span>
+              <span className="sf-set-desc" role="status">
+                {calendarOn
+                  ? `${calendarEmail || 'Connected'} · until you close or refresh this tab`
+                  : 'Any Google account works. The Agent reads your events and adds new ones only when you apply them.'}
+              </span>
+            </div>
+            <button type="button" className={`btn btn-sm ${calendarOn ? 'btn-outline-secondary' : 'btn-primary'} sf-set-action`} onClick={toggleCalendar} disabled={calendarBusy}>
+              {calendarBusy ? 'Connecting…' : calendarOn ? 'Disconnect' : 'Connect'}
+            </button>
+          </div>
+          {calendarError && <p role="alert" className="sf-set-error">{calendarError}</p>}
+        </div>
+      </section>
+
+      <section className="sf-set-group" aria-labelledby="set-time">
+        <h2 id="set-time" className="sf-set-label">Session times</h2>
+        <div className="sf-set-card">
+          <div className="sf-set-row is-stacked">
+            <Select className="sf-set-select" label="Time zone" description="Search a city or region"
+              searchable allowDeselect={false} value={preference} onChange={changeTimeZone}
+              data={[{ value: 'automatic', label: `Use device time zone (${deviceTimeZone()})` }, ...zones.map(zone => ({ value: zone, label: zone.replaceAll('_', ' ') }))]}
+              nothingFoundMessage="No match. Try a nearby major city." maxDropdownHeight={240}
+              leftSection={<IconClock size={16} />} />
+            {saveError && <p role="alert" className="sf-set-error is-inline">{saveError}</p>}
+            <p className="sf-set-desc" role="status">
+              Session review, history and hourly statistics show times in <b>{timeZone.replaceAll('_', ' ')}</b>. Study dates, plans and reminders follow your device.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="sf-set-group" aria-labelledby="set-look">
+        <h2 id="set-look" className="sf-set-label">Appearance</h2>
+        <div className="sf-set-card">
+          <div className="sf-set-row">
+            <div className="sf-set-text">
+              <span id="set-theme" className="sf-set-name">Theme</span>
+            </div>
+            <SegmentedControl size="sm" aria-labelledby="set-theme" value={theme} onChange={value => { if (value !== theme) toggleTheme(); }}
+              data={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+          </div>
+        </div>
+        <p className="sf-set-foot">Time zone and theme are saved in this browser.</p>
+      </section>
+
       {isAdmin && (
         <Suspense fallback={null}>
           <InviteAdmin />

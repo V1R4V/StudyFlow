@@ -1,7 +1,7 @@
 // Run Codex without user configuration or tools, in an empty temporary directory.
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { proposalSchema } from '../src/agent/toolSchemas.js';
 import { SYSTEM_PROMPT } from './prompt.mjs';
@@ -29,8 +29,9 @@ export function parseCodexOutput(text) {
 }
 
 // Token counts from Codex's JSON event stream: the last event that carries
-// usage (turn.completed). Codex reports no cost or context size.
-export function codexUsage(events) {
+// usage (turn.completed). Codex reports no cost; the context size comes from
+// its local model list (contextWindow).
+export function codexUsage(events, contextWindow = 0) {
   let found = null;
   for (const line of String(events || '').split('\n')) {
     let event;
@@ -46,8 +47,17 @@ export function codexUsage(events) {
     cacheWriteTokens: 0,
     outputTokens: Math.max(0, Math.round(Number(found.output_tokens) || 0)),
     costUsd: 0,
-    contextWindow: 0,
+    contextWindow: Number.isFinite(contextWindow) && contextWindow > 0 ? contextWindow : 0,
   };
+}
+
+// The model's context window from Codex's own model cache, or 0 when unknown.
+export async function codexContextWindow(model, env = process.env) {
+  try {
+    const cache = JSON.parse(await readFile(join(env.CODEX_HOME || join(homedir(), '.codex'), 'models_cache.json'), 'utf8'));
+    const found = cache?.models?.find(m => m?.slug === model);
+    return Number.isFinite(found?.context_window) ? found.context_window : 0;
+  } catch { return 0; }
 }
 
 export function codexSchema() {
@@ -94,6 +104,6 @@ export async function runCodex(prompt, { model, env = process.env, timeoutMs = T
       child.stdin.on('error', () => {});
       child.stdin.end(`${SYSTEM_PROMPT}\n\nStudent data:\n${prompt}`);
     });
-    return { proposal: parseCodexOutput(await readFile(outputPath, 'utf8')), model, usage: codexUsage(events) };
+    return { proposal: parseCodexOutput(await readFile(outputPath, 'utf8')), model, usage: codexUsage(events, await codexContextWindow(model, env)) };
   } finally { await rm(dir, { recursive: true, force: true }); }
 }

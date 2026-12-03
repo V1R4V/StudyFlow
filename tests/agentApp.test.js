@@ -177,6 +177,7 @@ test('Claude usage is summed over models; Codex usage comes from its event strea
   assert.equal(usageOf('nope'), null);
   const events = ['{"type":"thread.started"}', 'garbage', '{"type":"turn.completed","usage":{"input_tokens":5000,"cached_input_tokens":4000,"output_tokens":300}}'].join('\n');
   assert.deepEqual(codexUsage(events), { inputTokens: 1000, cacheReadTokens: 4000, cacheWriteTokens: 0, outputTokens: 300, costUsd: 0, contextWindow: 0 });
+  assert.equal(codexUsage(events, 272000).contextWindow, 272000);
   assert.equal(codexUsage(''), null);
   assert.ok(codexArgs({ model: 'gpt-6-luna', schemaPath: '/s', outputPath: '/o' }).includes('--json'));
 });
