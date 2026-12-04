@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readTactileSound, setTactileSound, shouldPlayTactileSound, installTactileSounds } from '../src/utils/tactileSound.js';
+import { readTactileSound, setTactileSound, readSoundProfile, setSoundProfile, soundParameters, shouldPlayTactileSound, installTactileSounds } from '../src/utils/tactileSound.js';
+
+test('sound profile selection is persisted and rejects unknown profiles', () => {
+  const values = new Map();
+  const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  assert.equal(readSoundProfile(storage), 'brown');
+  setSoundProfile('white', storage);
+  assert.equal(readSoundProfile(storage), 'white');
+  assert.throws(() => setSoundProfile('invalid', storage));
+});
+
+test('switch styles and control types produce different bounded sounds', () => {
+  const brown = soundParameters('brown', 'button', 0.5);
+  const white = soundParameters('white', 'button', 0.5);
+  const toggle = soundParameters('brown', 'switch', 0.5);
+  assert.notEqual(brown.frequency, white.frequency);
+  assert.notEqual(brown.frequency, toggle.frequency);
+  assert.ok(soundParameters('brown', 'button', 0).frequency < soundParameters('brown', 'button', 1).frequency);
+  assert.ok(white.volume <= 0.025);
+});
 
 test('tactile sounds are off by default and survive preference changes', () => {
   const values = new Map();

@@ -74,7 +74,7 @@
 .sf-agent-page .sf-chip:focus-visible,
 .sf-agent-page .sf-send:focus-visible,
 .sf-settings .sf-set-action:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
-.sf-settings .sf-set-switch { --switch-height: 1.9rem; --switch-width: 3.3rem; --switch-thumb-size: 1.45rem; --switch-track-label-padding: .2rem; }
+.sf-settings .sf-set-switch { --switch-height: 1.9rem; --switch-width: 3.3rem; --switch-thumb-size: 1.45rem; --switch-track-label-padding: .2rem; --switch-color: var(--desk-orange); }
 .sf-settings .mantine-Switch-track {
   border: 1px solid var(--desk-line-strong);
   box-shadow: inset 0 2px 4px rgba(var(--desk-shadow-rgb), .22), inset 0 -1px 1px rgba(255,255,255,.3);
@@ -85,6 +85,9 @@
   box-shadow: inset 0 1px #fff, 0 2px 3px rgba(65, 38, 21, .25), 0 3px 5px rgba(65, 38, 21, .15);
 }
 .sf-settings .mantine-Switch-input:focus-visible + .mantine-Switch-track { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.sf-settings .sf-sound-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.sf-settings .sf-sound-controls .mantine-Select-root { min-width: 11rem; flex: 1 1 11rem; }
+.sf-settings .sf-sound-controls button { min-height: 2.5rem; white-space: nowrap; }
 .sf-agent-page .sf-chat-row.is-active {
   background: color-mix(in srgb, var(--desk-orange) 14%, var(--desk-paper));
   box-shadow: inset 0 1px 2px rgba(var(--desk-shadow-rgb), .13), inset 0 -1px rgba(255,255,255,.1);

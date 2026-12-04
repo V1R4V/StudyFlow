@@ -11,7 +11,7 @@ import { db } from '../services/firebase';
 import CopyButton from '../components/CopyButton';
 import { IconCalendar, IconClock, IconList } from '../components/ReminderIcons';
 import '../styles/settings.css';
-import { readTactileSound, setTactileSound } from '../utils/tactileSound';
+import { readSoundProfile, readTactileSound, setSoundProfile, setTactileSound } from '../utils/tactileSound';
 
 // Loaded only for admins.
 const InviteAdmin = lazy(() => import('../components/InviteAdmin'));
@@ -28,6 +28,7 @@ export default function Settings() {
   const { theme, toggleTheme } = useTheme();
   const { isAdmin, user } = useAuthContext();
   const [soundOn, setSoundOn] = useState(readTactileSound);
+  const [soundProfile, setSoundStyle] = useState(readSoundProfile);
   const [soundError, setSoundError] = useState('');
   const [calendarOn, setCalendarOn] = useState(() => calendarConnected(user?.uid));
   const [calendarBusy, setCalendarBusy] = useState(false);
@@ -61,6 +62,11 @@ export default function Settings() {
   function changeSound(event) {
     const enabled = event.currentTarget.checked;
     try { setTactileSound(enabled); setSoundOn(enabled); setSoundError(''); }
+    catch { setSoundError('Could not save this preference. Allow site storage and try again.'); }
+  }
+  function changeSoundProfile(value) {
+    if (!value) return;
+    try { setSoundProfile(value); setSoundStyle(value); setSoundError(''); }
     catch { setSoundError('Could not save this preference. Allow site storage and try again.'); }
   }
   return (
@@ -150,10 +156,18 @@ export default function Settings() {
           <div className="sf-set-row">
             <div className="sf-set-text">
               <span id="set-sound" className="sf-set-name">Tactile sounds</span>
-              <span className="sf-set-desc">A quiet click when you use buttons and switches. Sounds are muted when your device requests reduced motion.</span>
+              <span className="sf-set-desc">Quiet synthesized clicks with subtle variation for buttons and switches. Muted when your device requests reduced motion.</span>
             </div>
             <Switch className="sf-set-switch" checked={soundOn} onChange={changeSound} aria-labelledby="set-sound"
               label={soundOn ? 'On' : 'Off'} labelPosition="left" />
+          </div>
+          <div className="sf-set-row">
+            <div className="sf-set-text"><span id="set-sound-style" className="sf-set-name">Switch sound</span><span className="sf-set-desc">Choose a softer or crisper feel.</span></div>
+            <div className="sf-sound-controls">
+              <Select aria-labelledby="set-sound-style" value={soundProfile} onChange={changeSoundProfile} allowDeselect={false} disabled={!soundOn}
+                data={[{ value: 'brown', label: 'Brown · warm' }, { value: 'white', label: 'White · crisp' }, { value: 'soft', label: 'Soft · quiet' }]} />
+              <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!soundOn} aria-label={`Play ${soundProfile} sound`}>Play sample</button>
+            </div>
           </div>
           {soundError && <p role="alert" className="sf-set-error">{soundError}</p>}
         </div>
