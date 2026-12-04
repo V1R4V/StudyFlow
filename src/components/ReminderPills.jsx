@@ -4,6 +4,7 @@ import { dayLabel, formatTime, subjectRefId, subjectForReminder, nextMonday, PRI
 import { parseDatePhrase } from '../utils/reminderParse';
 import { localDateString, shiftDateStr } from '../utils/sessions';
 import { IconCalendar, IconClock, IconRepeat, IconClose, IconCheck } from './ReminderIcons';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 const REPEAT_OPTIONS = [
   { value: 'daily', label: 'Every day' },
@@ -116,6 +117,7 @@ export function TimeMenu({ value, onChange, close }) {
 }
 
 function SubjectMenu({ value, subjects, onChange, close }) {
+  const paint = useSubjectPaint();
   const [text, setText] = useState('');
   const q = text.trim().toLowerCase();
   const list = subjects.filter(s => s.name.toLowerCase().includes(q));
@@ -132,7 +134,7 @@ function SubjectMenu({ value, subjects, onChange, close }) {
         {!q && <Option selected={!value.subjectId} onPick={() => pick({ subjectId: null })}>No subject</Option>}
         {list.map(s => (
           <Option key={subjectRefId(s)} selected={value.subjectId === subjectRefId(s)} onPick={() => pick({ subjectId: subjectRefId(s) })}>
-            <span className="sf-rem-dot" style={{ background: s.color }} aria-hidden="true" /> {s.name}
+            <span className="sf-rem-dot" style={{ background: paint(s) }} aria-hidden="true" /> {s.name}
           </Option>
         ))}
         {q && list.length === 0 && <div className="sf-rem-menu-empty">No subject matches</div>}
@@ -145,6 +147,7 @@ function SubjectMenu({ value, subjects, onChange, close }) {
 // `value` holds dueDate/dueTime/subjectId/priority/repeat; `onChange` gets a
 // partial update. `parsedKinds` marks values that came from typed text.
 export default function ReminderPills({ value, onChange, subjects, parsedKinds = [] }) {
+  const paint = useSubjectPaint();
   const today = localDateString();
   const subject = subjectForReminder(subjects, value);
   const priority = PRIORITY_OPTIONS.find(o => o.value === value.priority) || PRIORITY_OPTIONS[3];
@@ -173,7 +176,7 @@ export default function ReminderPills({ value, onChange, subjects, parsedKinds =
       {subjects.length > 0 && (
         <span className={`sf-rem-pill-slot${auto('subject')}`}>
           <Pill ariaLabel="Subject" isSet={Boolean(subject)} label={subject ? subject.name : 'Subject'}
-            icon={<span className="sf-rem-dot" style={{ background: subject?.color || 'transparent', boxShadow: subject ? 'none' : 'inset 0 0 0 1.5px currentColor' }} aria-hidden="true" />}
+            icon={<span className="sf-rem-dot" style={{ background: paint(subject) || 'transparent', boxShadow: subject ? 'none' : 'inset 0 0 0 1.5px currentColor' }} aria-hidden="true" />}
             onClear={() => onChange({ subjectId: null })}>
             {close => <SubjectMenu value={value} subjects={subjects} onChange={onChange} close={close} />}
           </Pill>

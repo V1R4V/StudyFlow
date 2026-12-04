@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Card, Form, Button, Dropdown } from 'react-bootstrap';
 import { useStudyData } from '../context/StudyDataContext';
 import { localDateString } from '../utils/sessions';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 const MAX_TODO_LEN = 200;
 
@@ -51,6 +52,7 @@ const IconTrash = () => (
 );
 
 function TodoItem({ todo, onToggle, onDelete }) {
+  const paint = useSubjectPaint();
   return (
     <div className="sf-todo-item d-flex align-items-center gap-2 py-2">
       <button
@@ -93,7 +95,7 @@ function TodoItem({ todo, onToggle, onDelete }) {
                 width: 6,
                 height: 6,
                 borderRadius: '50%',
-                background: todo.subjectColor || '#6b7280',
+                background: paint(todo) || '#6b7280',
                 display: 'inline-block',
               }}
             />

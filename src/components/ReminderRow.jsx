@@ -4,6 +4,7 @@ import { DateMenu, TimeMenu } from './ReminderPills';
 import { isOverdue, dayLabel, formatTime } from '../utils/reminders';
 import { localDateString } from '../utils/sessions';
 import { IconCheck, IconList, IconRepeat, IconCalendar, IconClock, IconTrash, IconPencil } from './ReminderIcons';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
 const COMPLETE_DELAY_MS = 320;
@@ -36,6 +37,7 @@ function ActionMenu({ icon, label, children }) {
 }
 
 export default function ReminderRow({ reminder, subject, now, today, showDate = false, selected = false, compact = false, onToggle, onSelect, onSchedule, onDelete }) {
+  const paint = useSubjectPaint();
   const [completing, setCompleting] = useState(false);
   const overdue = isOverdue(reminder, now);
   const checklistDone = reminder.checklist.filter(item => item.done).length;
@@ -81,7 +83,7 @@ export default function ReminderRow({ reminder, subject, now, today, showDate = 
         {(subject || PRIORITY_LABEL[reminder.priority] || reminder.checklist.length > 0 || reminder.repeat !== 'none') && (
           <span className="sf-rem-meta">
             {subject && (
-              <span className="sf-rem-subject" style={{ '--subject': subject.color || 'var(--primary)' }}>
+              <span className="sf-rem-subject" style={{ '--subject': paint(subject) || 'var(--primary)' }}>
                 <span className="sf-rem-dot" aria-hidden="true" />
                 {subject.name}
               </span>

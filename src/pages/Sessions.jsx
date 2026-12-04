@@ -15,6 +15,7 @@ import {
   compareSessionsNewest,
   sessionActivityStats,
 } from '../utils/sessionHistory';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 function formatHours(minutes) {
   return (minutes / 60).toFixed(1);
@@ -224,6 +225,7 @@ function groupLabel(key, grouping) {
 }
 
 export default function Sessions() {
+  const paint = useSubjectPaint();
   const { timeZone } = useTimeZone();
   const { subjects, sessions, updateSession, deleteSession, addSession } = useStudyData();
   const todayStr = localDateString();
@@ -463,7 +465,7 @@ export default function Sessions() {
 
   function renderRow(s) {
     const subj = subjects.find(sub => sessionMatchesSubject(s, sub));
-    const color = subj?.color || s.subjectColor || '#6b7280';
+    const color = (subj ? paint(subj) : s.subjectColor) || '#6b7280';
     const timeRange = formatSessionTimeRange(s, undefined, timeZone);
     return (
       <tr key={s.id}>

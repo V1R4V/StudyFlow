@@ -7,6 +7,7 @@ import Icon from '../components/Icon';
 import { localDateString, shiftDateStr } from '../utils/sessions';
 import { subjectKey, weekStartStr, plannedHoursFor, hasOnceOverride, subjectWeekPlanned, loggedHoursFor, dayLoad } from '../utils/plan';
 import { formatStudyTime, formatWeekRange, weekProgress } from '../utils/progress';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -41,6 +42,7 @@ function PlanCell({ value, onDraft, onCommit, ariaLabel }) {
 }
 
 function PlannerView({ subjects, sessions, planEntries, upsertPlanEntry, updateSubject, initialAnchor }) {
+  const paint = useSubjectPaint();
   const today = localDateString();
   const [anchor, setAnchor] = useState(initialAnchor || today);
   const [drafts, setDrafts] = useState({});
@@ -150,7 +152,7 @@ function PlannerView({ subjects, sessions, planEntries, upsertPlanEntry, updateS
                   {weekly.rows.map(({ subject, loggedMinutes, plannedMinutes, goalMinutes, goalPct, goalMet, remainingMinutes }) => <Fragment key={subjectKey(subject)}>
                     <tr>
                       <th scope="row" className="sf-plan-subject-cell"><div className="d-flex align-items-center gap-2">
-                        <span className="sf-habit-dot" style={{ background: subject.color }} aria-hidden="true" /><span className="fw-semibold">{subject.name}</span>
+                        <span className="sf-habit-dot" style={{ background: paint(subject) }} aria-hidden="true" /><span className="fw-semibold">{subject.name}</span>
                       </div></th>
                       {weekly.days.map((day, index) => {
                         const planned = plannedHoursFor(effectiveEntries, subjectKey(subject), day.date);
@@ -170,7 +172,7 @@ function PlannerView({ subjects, sessions, planEntries, upsertPlanEntry, updateS
                             <div className="sf-plan-bar" role="progressbar" aria-label={`${subject.name} weekly goal progress`}
                               aria-valuenow={goalPct} aria-valuemin={0} aria-valuemax={100}
                               aria-valuetext={`${formatStudyTime(loggedMinutes)} studied of ${formatStudyTime(goalMinutes)} goal`}>
-                              <div className="sf-plan-bar-fill" style={{ width: `${goalPct}%`, background: subject.color }} />
+                              <div className="sf-plan-bar-fill" style={{ width: `${goalPct}%`, background: paint(subject) }} />
                             </div>
                             {goalMet
                               ? <span className="sf-goal-complete" role="status" aria-label={`${subject.name} weekly goal reached`}><Icon name="check" size={14} /> Goal reached</span>

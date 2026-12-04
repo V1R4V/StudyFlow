@@ -1,6 +1,8 @@
 import { Card } from 'react-bootstrap';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 export default function WeeklyOverviewCard(props) {
+  const paint = useSubjectPaint();
   const { subjects, weeklyMinutesBySubject } = props;
 
   const totalMinutes = Object.values(weeklyMinutesBySubject).reduce(
@@ -34,7 +36,7 @@ export default function WeeklyOverviewCard(props) {
             <div
               key={s.id}
               className="sf-overview-dot"
-              style={{ background: s.color, marginLeft: i === 0 ? 0 : -8 }}
+              style={{ background: paint(s), marginLeft: i === 0 ? 0 : -8 }}
               title={s.name}
             />
           ))}

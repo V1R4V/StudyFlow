@@ -152,7 +152,7 @@ export default function Dashboard() {
       </Row>
       <Row className="g-3 mb-4">
         <Col xl={8}><WeeklySubjectsCard weekly={weekly} /></Col>
-        <Col xl={4} className="d-flex flex-column gap-3">
+        <Col xl={4} className="d-flex flex-column gap-3 sf-dash-side">
           <RemindersCard selectedDate={selectedDate} />
           <KeycapFidget />
         </Col>

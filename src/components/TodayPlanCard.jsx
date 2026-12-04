@@ -5,8 +5,10 @@ import { localDateString, getSessionMinutes } from '../utils/sessions';
 import Icon from './Icon';
 import { planForDate, loggedHoursFor } from '../utils/plan';
 import { formatStudyTime, progressPercent } from '../utils/progress';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 export default function TodayPlanCard({ selectedDate = localDateString() }) {
+  const paint = useSubjectPaint();
   const { subjects, sessions, planEntries } = useStudyData();
   const isToday = selectedDate === localDateString();
   const items = planForDate(subjects, planEntries, selectedDate).map(({ subject, plannedHours }) => {
@@ -46,7 +48,7 @@ export default function TodayPlanCard({ selectedDate = localDateString() }) {
             <div key={subject.firestoreId || subject.id} className="sf-todayplan-row py-2">
               <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
                 <div className="d-flex align-items-center gap-2 min-w-0">
-                  <span className="sf-habit-dot" style={{ background: subject.color }} aria-hidden="true" />
+                  <span className="sf-habit-dot" style={{ background: paint(subject) }} aria-hidden="true" />
                   <span className="fw-semibold text-truncate">{subject.name}</span>
                   {done && <span className="sf-goal-complete" aria-label={`${subject.name} daily schedule complete`}><Icon name="check" size={16} /></span>}
                 </div>
