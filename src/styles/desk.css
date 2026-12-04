@@ -1129,10 +1129,10 @@ html[data-theme="dark"] .desk-tag--medium { background: #3A2B1F; color: #FFC48F;
   background: linear-gradient(155deg, #fffdfb 0%, #fbf3ec 100%);
   box-shadow: inset 0 1px 0 #fff, 0 2px 0 #e4d4c7, 0 9px 18px -10px rgba(86, 44, 18, .32);
 }
-.sf-app .desk-instruments > [class*="col"]:nth-child(3) > .sf-card-kpi {
+.sf-app .desk-instruments > [class*="col"]:nth-child(3) > .sf-card-kpi:not(.desk-sheet-orange) {
   background: linear-gradient(145deg, #fffdfb 15%, #ffecda 100%);
 }
-.sf-app .desk-instruments > [class*="col"]:nth-child(4) > .sf-card-kpi {
+.sf-app .desk-instruments > [class*="col"]:nth-child(4) > .sf-card-kpi:not(.desk-sheet-orange) {
   background: linear-gradient(145deg, #fffdfb 20%, #f8e8da 100%);
 }
 .sf-app .desk-instruments .sf-stats-icon {

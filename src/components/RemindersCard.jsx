@@ -8,10 +8,12 @@ import { useReminders } from '../context/RemindersContext';
 import { useStudyData } from '../context/StudyDataContext';
 import { remindersForDate, subjectForReminder, dayLabel } from '../utils/reminders';
 import { localDateString } from '../utils/sessions';
+import { useLitCard } from '../hooks/useLitCard';
 
 const MAX_ROWS = 6;
 
 export default function RemindersCard({ selectedDate }) {
+  const lit = useLitCard('reminders');
   const { reminders, now, addReminder, toggleDone, notify } = useReminders();
   const [composerOpen, setComposerOpen] = useState(false);
   const { subjects } = useStudyData();
@@ -29,7 +31,7 @@ export default function RemindersCard({ selectedDate }) {
     : [overdue.length > 0 && `${overdue.length} overdue`, `${due.length} due ${dayText}`].filter(Boolean).join(' · ');
 
   return (
-    <Card className="h-100 sf-card-panel sf-rem-dash-card">
+    <Card className="h-100 sf-card-panel sf-rem-dash-card" {...lit}>
       <Card.Body className="sf-panel-body">
         <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
           <h2 className="h5 mb-0">{isToday ? "Today's reminders" : 'Reminders'}</h2>

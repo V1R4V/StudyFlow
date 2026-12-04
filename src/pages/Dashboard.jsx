@@ -14,6 +14,8 @@ import Icon from '../components/Icon';
 import WeekStrip from '../components/WeekStrip';
 import DialGauge from '../components/DialGauge';
 import { useStudyData } from '../context/StudyDataContext';
+import { useLocalStorageState } from '../hooks/useLocalStorageState';
+import { LitCardContext } from '../hooks/useLitCard';
 import { useAuthContext } from '../context/AuthContext';
 import { localDateString, shiftDateStr, getSessionMinutes } from '../utils/sessions';
 import { planForDate, loggedHoursFor } from '../utils/plan';
@@ -43,6 +45,9 @@ export default function Dashboard() {
   const { user } = useAuthContext();
   const today = localDateString();
   const [selectedDate, setSelectedDate] = useState(today);
+  // Which Dashboard card wears the desk orange. Display only, kept on this device.
+  const [litCard, setLitCard] = useLocalStorageState('studyflow-lit-card', 'focus');
+  const lit = useMemo(() => ({ value: litCard, set: setLitCard }), [litCard, setLitCard]);
   const isToday = selectedDate === today;
   const previousDay = shiftDateStr(selectedDate, -1);
   const dayMinutes = sessions.filter(session => session.date === selectedDate)
@@ -84,6 +89,7 @@ export default function Dashboard() {
   }
 
   return (
+    <LitCardContext.Provider value={lit}>
     <Container fluid className="sf-page sf-dashboard-page">
       <div className="sf-page-header desk-dash-head">
         <div className="desk-dash-title">
@@ -109,11 +115,11 @@ export default function Dashboard() {
 
       <Row className="g-3 mb-4 desk-instruments">
         <Col md={6} lg={3}>
-          <StatsCard sheet="orange" title={isToday ? "Today's focus" : 'Daily focus'} value={formatStudyTime(dayMinutes)}
+          <StatsCard selected={litCard === 'focus'} onSelect={() => setLitCard('focus')} title={isToday ? "Today's focus" : 'Daily focus'} value={formatStudyTime(dayMinutes)}
             icon={<Icon name="clock" size={22} />} subtitle={focusSubtitle} />
         </Col>
         <Col md={6} lg={3}>
-          <StatsCard title="Daily streak" value={streak} unit={streak === 1 ? 'day' : 'days'}
+          <StatsCard selected={litCard === 'streak'} onSelect={() => setLitCard('streak')} title="Daily streak" value={streak} unit={streak === 1 ? 'day' : 'days'}
             icon={<Icon name="flame" size={22} />}
             subtitle={streak > 0 ? 'Active days in a row' : isToday ? 'Study today to start' : 'No streak on this day'}
             footer={(
@@ -128,7 +134,7 @@ export default function Dashboard() {
             )} />
         </Col>
         <Col md={6} lg={3}>
-          <StatsCard title={isToday ? "Today's schedule" : 'Daily schedule'}
+          <StatsCard selected={litCard === 'schedule'} onSelect={() => setLitCard('schedule')} title={isToday ? "Today's schedule" : 'Daily schedule'}
             value={plannedMinutes > 0 ? `${schedulePct}%` : 'Open'}
             icon={<Icon name="calendar" size={22} />}
             progress={plannedMinutes > 0 ? schedulePct : undefined}
@@ -136,7 +142,7 @@ export default function Dashboard() {
               : dayMinutes > 0 ? 'Your study still counts toward goals' : 'Study anytime or plan your day'} />
         </Col>
         <Col md={6} lg={3}>
-          <StatsCard title="Weekly goal" value={weekly.goalMinutes > 0 ? `${weekly.goalPct}%` : formatStudyTime(weekly.totalMinutes)}
+          <StatsCard selected={litCard === 'goal'} onSelect={() => setLitCard('goal')} title="Weekly goal" value={weekly.goalMinutes > 0 ? `${weekly.goalPct}%` : formatStudyTime(weekly.totalMinutes)}
             icon={<Icon name="target" size={22} />}
             instrument={weekly.goalMinutes > 0 ? <DialGauge percent={weekly.goalPct} size={76} /> : undefined}
             subtitle={weekly.goalMinutes > 0 ? `${weekly.goalsMet} of ${weekly.goalCount} subject goals reached` : 'Set a weekly goal to track progress'}
@@ -161,5 +167,6 @@ export default function Dashboard() {
       </Row>
       <RecentSessionsList sessions={sessions} subjects={subjects} selectedDate={selectedDate} />
     </Container>
+    </LitCardContext.Provider>
   );
 }

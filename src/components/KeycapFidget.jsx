@@ -2,6 +2,7 @@ import { Card } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { useLocalStorageState } from '../hooks/useLocalStorageState';
 import { readTactileSound } from '../utils/tactileSound';
+import { useLitCard } from '../hooks/useLitCard';
 
 const SETS = [
   { id: 'desk', label: 'Desk' },
@@ -13,11 +14,12 @@ const KEYS = ['deep', 'work', 'rest', ':)'];
 // Presses are pure CSS (:active), and sound comes from the app-wide tactile engine, whose burst guard
 // thins out fast repeats. Nothing here counts, stores or schedules anything per press.
 export default function KeycapFidget() {
+  const lit = useLitCard('fidget');
   const [stored, setSet] = useLocalStorageState('studyflow-keycap-set', 'desk');
   const set = SETS.some(s => s.id === stored) ? stored : 'desk';
 
   return (
-    <Card className="sf-fidget">
+    <Card className="sf-fidget" {...lit}>
       <Card.Header>
         <span>Fidget keys</span>
         <div className="sf-fidget-sets" role="radiogroup" aria-label="Keycap set">

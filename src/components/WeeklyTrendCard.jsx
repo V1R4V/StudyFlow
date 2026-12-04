@@ -3,10 +3,12 @@ import { Card, Button } from 'react-bootstrap';
 import CardExpand from './CardExpand';
 import { formatStudyTime, formatWeekRange } from '../utils/progress';
 import { localDateString } from '../utils/sessions';
+import { useLitCard } from '../hooks/useLitCard';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export default function WeeklyTrendCard({ weekly, selectedDate, onSelectDate }) {
+  const lit = useLitCard('trend');
   const [unit, setUnit] = useState('minutes');
   const [inspectedDate, setInspectedDate] = useState(null);
   const { days, totalMinutes, elapsedDays, previousMinutes } = weekly;
@@ -22,7 +24,7 @@ export default function WeeklyTrendCard({ weekly, selectedDate, onSelectDate }) 
   const labelFor = date => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 
   return (
-    <Card className="h-100 sf-card-panel sf-weekly-trend">
+    <Card className="h-100 sf-card-panel sf-weekly-trend" {...lit}>
       <Card.Body className="sf-panel-body">
         <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
           <h2 className="h5 mb-0">Weekly trend</h2>

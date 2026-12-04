@@ -6,8 +6,10 @@ import Icon from './Icon';
 import { planForDate, loggedHoursFor } from '../utils/plan';
 import { formatStudyTime, progressPercent } from '../utils/progress';
 import { useSubjectPaint } from '../hooks/useSubjectPaint';
+import { useLitCard } from '../hooks/useLitCard';
 
 export default function TodayPlanCard({ selectedDate = localDateString() }) {
+  const lit = useLitCard('plan');
   const paint = useSubjectPaint();
   const { subjects, sessions, planEntries } = useStudyData();
   const isToday = selectedDate === localDateString();
@@ -25,7 +27,7 @@ export default function TodayPlanCard({ selectedDate = localDateString() }) {
     .reduce((sum, session) => sum + getSessionMinutes(session), 0);
 
   return (
-    <Card className="h-100 sf-card-panel">
+    <Card className="h-100 sf-card-panel" {...lit}>
       <Card.Body className="sf-panel-body">
         <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
           <h2 className="h5 mb-0">{isToday ? "Today's Subject Schedule" : 'Subject Schedule'}</h2>

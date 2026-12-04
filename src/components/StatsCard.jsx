@@ -47,11 +47,27 @@ export default function StatsCard(props) {
         color: props.iconColor || 'var(--primary-dark)',
       };
 
+  // A selectable card wears the orange sheet while it is the one picked.
+  const selectable = typeof props.onSelect === 'function';
+  const sheet = props.selected ? 'orange' : props.sheet;
   const hasProgress = typeof props.progress === 'number';
   const pct = hasProgress ? Math.min(100, Math.max(0, props.progress)) : 0;
 
   return (
-    <Card className={`h-100 sf-card-kpi${props.sheet ? ` desk-sheet-${props.sheet}` : ''}${props.instrument ? ' has-instrument' : ''}`}>
+    <Card
+      className={`h-100 sf-card-kpi${sheet ? ` desk-sheet-${sheet}` : ''}${props.instrument ? ' has-instrument' : ''}${selectable ? ' is-selectable' : ''}`}
+      {...(selectable && {
+        role: 'button',
+        tabIndex: 0,
+        'aria-pressed': Boolean(props.selected),
+        onClick: props.onSelect,
+        onKeyDown: event => {
+          if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+          event.preventDefault();
+          props.onSelect();
+        },
+      })}
+    >
       <Card.Body>
         <div className="d-flex justify-content-between align-items-start mb-3">
           {titleNode}

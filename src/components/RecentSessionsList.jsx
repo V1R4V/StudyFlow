@@ -5,6 +5,7 @@ import RangeDial from './RangeDial';
 import { useTheme } from '../context/ThemeContext';
 import { displaySubjects, useChartColors } from '../utils/subjectColors';
 import { sessionMatchesSubject, localDateString, shiftDateStr } from '../utils/sessions';
+import { useLitCard } from '../hooks/useLitCard';
 
 function getSessionSeconds(session) {
   if (typeof session.durationSeconds === 'number') return session.durationSeconds;
@@ -29,6 +30,7 @@ const RANGE_OPTIONS = [
 ];
 
 export default function RecentSessionsList(props) {
+  const lit = useLitCard('recent');
   const { sessions, selectedDate = localDateString() } = props;
   const { theme } = useTheme();
   const chartColors = useChartColors();
@@ -51,7 +53,7 @@ export default function RecentSessionsList(props) {
   const visible = [...filtered].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 8);
 
   return (
-    <Card className="sf-card-panel">
+    <Card className="sf-card-panel" {...lit}>
       <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span>Recent sessions</span>
         <div className="d-flex align-items-center gap-2">

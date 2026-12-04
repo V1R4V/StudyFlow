@@ -864,3 +864,31 @@ html body .sf-dash-stack > .card { height: auto !important; flex: none; }
   .sf-dash-stack > .sf-fidget:last-child .card-body { display: flex; flex-direction: column; justify-content: center; }
 }
 .sf-fidget .card-body { padding-bottom: 20px; }
+
+/* Instrument cards: clicking one moves the orange sheet to it. */
+.sf-app .sf-card-kpi.is-selectable { cursor: pointer; transition: box-shadow 220ms ease, transform 120ms ease-out; }
+.sf-app .sf-card-kpi.is-selectable:active { transform: translateY(1px) scale(.992); }
+.sf-app .sf-card-kpi.is-selectable:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.sf-app .sf-card-kpi.is-selectable.desk-sheet-orange { animation: sf-sheet-lit 340ms cubic-bezier(0.23, 1, 0.32, 1); }
+@keyframes sf-sheet-lit { from { transform: scale(.975); filter: brightness(1.12) saturate(.75); } }
+@media (prefers-reduced-motion: reduce) { .sf-app .sf-card-kpi.is-selectable.desk-sheet-orange { animation: none; } }
+
+/* Dashboard panels: the lit one gets an anodised orange rim and an orange strip along its top edge.
+   (The small stat cards go fully orange instead; a full orange panel would bury the clock and charts.) */
+.sf-dashboard-page .card:not(.sf-card-kpi) { cursor: pointer; transition: box-shadow 220ms ease; }
+.sf-dashboard-page .card:not(.sf-card-kpi) :is(input, textarea, select) { cursor: auto; }
+html body .sf-app .sf-dashboard-page .card[data-lit="true"]:not(.sf-card-kpi) {
+  box-shadow:
+    0 0 0 2px var(--desk-orange),
+    0 0 0 5px color-mix(in srgb, var(--desk-orange) 16%, transparent),
+    0 22px 40px -22px rgba(201, 90, 12, .55);
+}
+html body .sf-app .sf-dashboard-page .card[data-lit="true"]:not(.sf-card-kpi)::before {
+  content: ''; position: absolute; z-index: 2; inset: 0 0 auto; height: 6px; pointer-events: none;
+  background: var(--desk-orange-face);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 214, .75), 0 1px 0 rgba(170, 70, 5, .3);
+  transform-origin: left center;
+  animation: sf-strip-lit 420ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes sf-strip-lit { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { html body .sf-app .sf-dashboard-page .card[data-lit="true"]::before { animation: none; } }

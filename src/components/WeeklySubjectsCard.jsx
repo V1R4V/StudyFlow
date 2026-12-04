@@ -4,12 +4,14 @@ import Icon from './Icon';
 import { subjectKey } from '../utils/plan';
 import { formatStudyTime, formatWeekRange } from '../utils/progress';
 import { useSubjectPaint } from '../hooks/useSubjectPaint';
+import { useLitCard } from '../hooks/useLitCard';
 
 export default function WeeklySubjectsCard({ weekly }) {
+  const lit = useLitCard('subjects');
   const paint = useSubjectPaint();
   const { rows, totalMinutes, goalMinutes, plannedMinutes, goalPct, remainingGoalMinutes, goalsMet, goalCount } = weekly;
   return (
-    <Card className="h-100 sf-card-panel" id="weekly-goals">
+    <Card className="h-100 sf-card-panel" id="weekly-goals" {...lit}>
       <Card.Body>
         <div className="d-flex justify-content-between align-items-start gap-3 mb-3">
           <div>

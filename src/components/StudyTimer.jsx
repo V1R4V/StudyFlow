@@ -2,6 +2,7 @@ import { Card, Button, Form, ToggleButton, ToggleButtonGroup } from 'react-boots
 import Icon from './Icon';
 import DeskClock from './DeskClock';
 import { useTimer, formatClock } from '../context/TimerContext';
+import { useLitCard } from '../hooks/useLitCard';
 
 const MODES = [
   { value: 'pomodoro', label: 'Pomodoro', sub: '25 min countdown' },
@@ -11,6 +12,7 @@ const MODES = [
 ];
 
 export default function StudyTimer(props) {
+  const lit = useLitCard('timer');
   const t = useTimer();
   const isBreak = t.mode === 'break';
   const isCountdown = t.targetSeconds > 0;
@@ -60,7 +62,7 @@ export default function StudyTimer(props) {
   ];
 
   return (
-    <Card className={`h-100 sf-card-timer desk-timer${isBreak ? ' is-break' : ''}`}>
+    <Card className={`h-100 sf-card-timer desk-timer${isBreak ? ' is-break' : ''}`} {...lit}>
       <Card.Body className="sf-panel-body desk-timer-body">
         <div className="desk-timer-head">
           <div>
