@@ -13,6 +13,7 @@ import { StudyDataProvider } from './context/StudyDataContext';
 import { RemindersProvider } from './context/RemindersContext';
 import Layout from './components/Layout';
 import { needsInvite } from './invites/gate';
+import { installTactileSounds } from './utils/tactileSound';
 
 const Settings = lazy(() => import('./pages/Settings'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
@@ -137,6 +138,7 @@ function AppRoutes() {
 }
 
 export default function App() {
+  useEffect(() => installTactileSounds(), []);
   return (
     <ThemeProvider>
       <AuthProvider>

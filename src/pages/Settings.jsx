@@ -11,6 +11,7 @@ import { db } from '../services/firebase';
 import CopyButton from '../components/CopyButton';
 import { IconCalendar, IconClock, IconList } from '../components/ReminderIcons';
 import '../styles/settings.css';
+import { readTactileSound, setTactileSound } from '../utils/tactileSound';
 
 // Loaded only for admins.
 const InviteAdmin = lazy(() => import('../components/InviteAdmin'));
@@ -26,6 +27,8 @@ export default function Settings() {
   const { preference, timeZone, setPreference } = useTimeZone();
   const { theme, toggleTheme } = useTheme();
   const { isAdmin, user } = useAuthContext();
+  const [soundOn, setSoundOn] = useState(readTactileSound);
+  const [soundError, setSoundError] = useState('');
   const [calendarOn, setCalendarOn] = useState(() => calendarConnected(user?.uid));
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarError, setCalendarError] = useState('');
@@ -54,6 +57,11 @@ export default function Settings() {
     if (!value) return;
     try { setPreference(value); setSaveError(''); }
     catch { setSaveError('This browser could not save your time zone. Allow site storage and try again.'); }
+  }
+  function changeSound(event) {
+    const enabled = event.currentTarget.checked;
+    try { setTactileSound(enabled); setSoundOn(enabled); setSoundError(''); }
+    catch { setSoundError('Could not save this preference. Allow site storage and try again.'); }
   }
   return (
     <Container fluid className="py-4 sf-settings">
@@ -139,8 +147,17 @@ export default function Settings() {
             <SegmentedControl size="sm" aria-labelledby="set-theme" value={theme} onChange={value => { if (value !== theme) toggleTheme(); }}
               data={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
           </div>
+          <div className="sf-set-row">
+            <div className="sf-set-text">
+              <span id="set-sound" className="sf-set-name">Tactile sounds</span>
+              <span className="sf-set-desc">A quiet click when you use buttons and switches. Sounds are muted when your device requests reduced motion.</span>
+            </div>
+            <Switch className="sf-set-switch" checked={soundOn} onChange={changeSound} aria-labelledby="set-sound"
+              label={soundOn ? 'On' : 'Off'} labelPosition="left" />
+          </div>
+          {soundError && <p role="alert" className="sf-set-error">{soundError}</p>}
         </div>
-        <p className="sf-set-foot">Time zone and theme are saved in this browser.</p>
+        <p className="sf-set-foot">Time zone, theme and sound preferences are saved in this browser.</p>
       </section>
 
       {isAdmin && (
