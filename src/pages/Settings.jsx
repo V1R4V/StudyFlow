@@ -11,7 +11,7 @@ import { db } from '../services/firebase';
 import CopyButton from '../components/CopyButton';
 import { IconCalendar, IconClock, IconList } from '../components/ReminderIcons';
 import '../styles/settings.css';
-import { readSoundProfile, readTactileSound, setSoundProfile, setTactileSound } from '../utils/tactileSound';
+import { previewSoundProfile, readSoundProfile, readTactileSound, setSoundProfile, setTactileSound } from '../utils/tactileSound';
 
 // Loaded only for admins.
 const InviteAdmin = lazy(() => import('../components/InviteAdmin'));
@@ -156,7 +156,7 @@ export default function Settings() {
           <div className="sf-set-row">
             <div className="sf-set-text">
               <span id="set-sound" className="sf-set-name">Tactile sounds</span>
-              <span className="sf-set-desc">Quiet synthesized clicks with subtle variation for buttons and switches. Muted when your device requests reduced motion.</span>
+              <span className="sf-set-desc">Quiet recorded keyboard-switch sounds with subtle variation for buttons and switches. Muted when your device requests reduced motion.</span>
             </div>
             <Switch className="sf-set-switch" checked={soundOn} onChange={changeSound} aria-labelledby="set-sound"
               label={soundOn ? 'On' : 'Off'} labelPosition="left" />
@@ -165,8 +165,8 @@ export default function Settings() {
             <div className="sf-set-text"><span id="set-sound-style" className="sf-set-name">Switch sound</span><span className="sf-set-desc">Choose a softer or crisper feel.</span></div>
             <div className="sf-sound-controls">
               <Select aria-labelledby="set-sound-style" value={soundProfile} onChange={changeSoundProfile} allowDeselect={false} disabled={!soundOn}
-                data={[{ value: 'brown', label: 'Brown · warm' }, { value: 'white', label: 'White · crisp' }, { value: 'soft', label: 'Soft · quiet' }]} />
-              <button type="button" className="btn btn-outline-secondary btn-sm" disabled={!soundOn} aria-label={`Play ${soundProfile} sound`}>Play sample</button>
+                data={[{ value: 'brown', label: 'Brown · tactile, thocky' }, { value: 'red', label: 'Red · smooth, linear' }, { value: 'clicky', label: 'Clicky · crisp click' }, { value: 'soft', label: 'Soft · dampened, muted' }]} />
+              <button type="button" data-no-tactile-sound className="btn btn-outline-secondary btn-sm" disabled={!soundOn} aria-label={`Play ${soundProfile} sound`} onClick={() => previewSoundProfile(soundProfile)}>Play sample</button>
             </div>
           </div>
           {soundError && <p role="alert" className="sf-set-error">{soundError}</p>}
