@@ -1272,3 +1272,19 @@ html body .btn-primary.disabled {
   box-shadow: var(--desk-orange-shadow-down);
   cursor: default;
 }
+
+/* Continuous (squircle) corners, Apple's curve, where the browser supports corner-shape.
+   A squircle reads less round at the same radius, so radii grow ~30% inside the block. */
+@supports (corner-shape: squircle) {
+  html body :is(.card, .modal-content, .dropdown-menu, .sf-range-dial, .sf-fidget-plate) { corner-shape: squircle; }
+  html body .card { border-radius: calc(var(--radius-lg) * 1.5); }
+  html body :is(.btn:not(.rounded-pill):not(.btn-link), .form-control, .form-select, .sf-range-dial-thumb, .sf-range-dial-stop, .sf-keycap, .sf-keycap-top, .sf-fidget-swatch, .sf-stats-breakdown .sf-breakdown-row) { corner-shape: squircle; }
+  html body .btn:not(.rounded-pill):not(.btn-link) { border-radius: 16px; }
+  html body .btn-sm:not(.rounded-pill):not(.btn-link) { border-radius: 13px; }
+  html body .btn-lg:not(.rounded-pill):not(.btn-link) { border-radius: 18px; }
+  html body :is(.form-control, .form-select) { border-radius: 14px; }
+  html body .sf-range-dial { border-radius: 26px; }
+  html body .sf-range-dial-thumb, html body .sf-range-dial-stop { border-radius: 18px; }
+  html body .sf-keycap { border-radius: 18px; }
+  html body .sf-keycap-top { border-radius: 13px; }
+}

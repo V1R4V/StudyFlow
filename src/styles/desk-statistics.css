@@ -52,5 +52,5 @@
 }
 
 /* Chart colour switch: two keys in a recessed tray, same height as the range select. */
-.sf-statistics-page .sf-color-switch { padding: 3px; gap: 3px; }
-.sf-statistics-page .sf-color-switch .btn { min-height: 28px; padding: 0 .75rem; font-size: .8125rem; }
+
+.sf-stats-breakdown .sf-breakdown-idle { padding: 4px 2px 0; color: var(--desk-muted); font-size: .8125rem; line-height: 1.5; }

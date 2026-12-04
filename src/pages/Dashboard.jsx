@@ -9,6 +9,7 @@ import RecentSessionsList from '../components/RecentSessionsList';
 import TodayPlanCard from '../components/TodayPlanCard';
 import WeeklySubjectsCard from '../components/WeeklySubjectsCard';
 import RemindersCard from '../components/RemindersCard';
+import KeycapFidget from '../components/KeycapFidget';
 import Icon from '../components/Icon';
 import WeekStrip from '../components/WeekStrip';
 import DialGauge from '../components/DialGauge';
@@ -151,7 +152,10 @@ export default function Dashboard() {
       </Row>
       <Row className="g-3 mb-4">
         <Col xl={8}><WeeklySubjectsCard weekly={weekly} /></Col>
-        <Col xl={4}><RemindersCard selectedDate={selectedDate} /></Col>
+        <Col xl={4} className="d-flex flex-column gap-3">
+          <RemindersCard selectedDate={selectedDate} />
+          <KeycapFidget />
+        </Col>
       </Row>
       <RecentSessionsList sessions={sessions} subjects={subjects} selectedDate={selectedDate} />
     </Container>

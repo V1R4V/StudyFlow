@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { getSessionMinutes } from './sessions.js';
 
 // Chart colours for subjects. "desk" swaps each subject's own colour for a
 // palette tuned to the orange desk (validated for colour-blind separation in
@@ -28,9 +29,16 @@ export function deskColor(index, theme = 'light') {
   return index < palette.length ? palette[index] : OTHER[theme === 'dark' ? 'dark' : 'light'];
 }
 
-export function displaySubjects(subjects, mode, theme) {
+// Palette slots go to subjects by all-time study time (ties keep creation order), so the subjects
+// people actually study get the eight hues, and a range filter never repaints anything.
+export function displaySubjects(subjects, mode, theme, sessions = []) {
   if (mode === 'subject') return subjects;
-  return subjects.map((subject, index) => ({ ...subject, color: deskColor(index, theme) }));
+  const minutes = new Map();
+  for (const session of sessions) minutes.set(session.subjectId, (minutes.get(session.subjectId) || 0) + getSessionMinutes(session));
+  const ranked = subjects.map((subject, index) => ({ id: subject.id, index, minutes: minutes.get(subject.id) || 0 }))
+    .sort((a, b) => b.minutes - a.minutes || a.index - b.index);
+  const slot = new Map(ranked.map((entry, rank) => [entry.id, rank]));
+  return subjects.map(subject => ({ ...subject, color: deskColor(slot.get(subject.id), theme) }));
 }
 
 function subscribe(onChange) {

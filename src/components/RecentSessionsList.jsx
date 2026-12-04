@@ -31,7 +31,7 @@ export default function RecentSessionsList(props) {
   const { sessions, selectedDate = localDateString() } = props;
   const { theme } = useTheme();
   const chartColors = useChartColors();
-  const subjects = useMemo(() => displaySubjects(props.subjects, chartColors, theme), [props.subjects, chartColors, theme]);
+  const subjects = useMemo(() => displaySubjects(props.subjects, chartColors, theme, sessions), [props.subjects, chartColors, theme, sessions]);
   const [range, setRange] = useState('7d');
 
   // Filter sessions by selected range. `today` matches the local YYYY-MM-DD;

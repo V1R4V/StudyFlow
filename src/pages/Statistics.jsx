@@ -5,6 +5,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Container, Row, Col, Card, Form, Button, ButtonGroup } from 'react-bootstrap';
 import HelpTip from '../components/HelpTip';
+import RangeDial from '../components/RangeDial';
 import { useStudyData } from '../context/StudyDataContext';
 import { useTheme } from '../context/ThemeContext';
 import { displaySubjects, setChartColors, useChartColors } from '../utils/subjectColors';
@@ -16,14 +17,16 @@ import {
 } from '../utils/sessions';
 
 const RANGE_OPTIONS = [
-  { value: 'day', label: 'Single day' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: '90d', label: 'Last 90 days' },
-  { value: 'ytd', label: 'Year to date' },
-  { value: 'all', label: 'All time' },
-  { value: 'custom', label: 'Custom range' },
+  { value: 'day', label: 'Single day', dial: 'Day', short: 'Day' },
+  { value: '7d', label: 'Last 7 days', dial: '7 days', short: '7d' },
+  { value: '30d', label: 'Last 30 days', dial: '30 days', short: '30d' },
+  { value: '90d', label: 'Last 90 days', dial: '90 days', short: '90d' },
+  { value: 'ytd', label: 'Year to date', dial: 'This year', short: 'YTD' },
+  { value: 'all', label: 'All time', dial: 'All time', short: 'All' },
+  { value: 'custom', label: 'Custom range', dial: 'Custom', short: 'Pick' },
 ];
+
+const DIAL_OPTIONS = RANGE_OPTIONS.map(o => ({ value: o.value, label: o.dial, short: o.short }));
 
 const DOW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTH_LABELS = [
@@ -312,10 +315,10 @@ function DonutChart({ items, totalLabel, totalValue }) {
         x={cx}
         y={cy + 18}
         textAnchor="middle"
-        fontSize="10"
-        fontWeight="600"
+        fontSize="11"
+        fontWeight="500"
         fill="var(--text-light)"
-        style={{ letterSpacing: 0, textTransform: 'uppercase' }}
+        style={{ letterSpacing: 0 }}
       >
         {totalLabel}
       </text>
@@ -1188,7 +1191,7 @@ export default function Statistics() {
   const { subjects: ownSubjects, sessions } = useStudyData();
   const { theme } = useTheme();
   const chartColors = useChartColors();
-  const subjects = useMemo(() => displaySubjects(ownSubjects, chartColors, theme), [ownSubjects, chartColors, theme]);
+  const subjects = useMemo(() => displaySubjects(ownSubjects, chartColors, theme, sessions), [ownSubjects, chartColors, theme, sessions]);
   const todayStr = localDateString();
   const [range, setRange] = useState('30d');
   const [selectedDay, setSelectedDay] = useState(todayStr);
@@ -1485,72 +1488,60 @@ export default function Statistics() {
 
   return (
     <Container fluid className="sf-page sf-statistics-page">
-      <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
-        <div>
-          <h1 className="mb-1">Statistics</h1>
-          <p className="text-muted mb-0">{headerSub}</p>
+      <div className="sf-stats-head mb-4">
+        <div className="d-flex justify-content-between align-items-start flex-wrap gap-3">
+          <div>
+            <h1 className="mb-1">Statistics</h1>
+            <p className="text-muted mb-0">{headerSub}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={chartColors === 'desk'}
+            className="sf-material-switch"
+            onClick={() => setChartColors(chartColors === 'desk' ? 'subject' : 'desk')}
+          >
+            <span className="sf-material-switch-track" aria-hidden="true"><span className="sf-material-switch-knob" /></span>
+            <span>Desk colours</span>
+          </button>
         </div>
-        <div className="d-flex align-items-center gap-2 flex-wrap">
+        <div className="sf-stats-range">
+          <RangeDial options={DIAL_OPTIONS} value={range} onChange={setRange} disabled={isEmpty} label="Statistics time range" />
           {isDay && (
             <Form.Control
               type="date"
-              size="sm"
               value={selectedDay}
               max={todayStr}
               onChange={e => {
                 const val = e.target.value;
                 if (val && val <= todayStr) setSelectedDay(val);
               }}
-              style={{ width: 160 }}
+              className="sf-stats-range-date"
               aria-label="Pick a day"
             />
           )}
           {isCustom && (
-            <>
+            <div className="sf-stats-range-custom">
               <Form.Control
                 type="date"
-                size="sm"
                 value={customStart}
                 max={customEnd || todayStr}
                 onChange={e => setCustomStart(e.target.value)}
-                style={{ width: 150 }}
+                className="sf-stats-range-date"
                 aria-label="Custom range start"
               />
-              <span className="text-muted small">→</span>
+              <span className="text-muted small">to</span>
               <Form.Control
                 type="date"
-                size="sm"
                 value={customEnd}
                 min={customStart || undefined}
                 max={todayStr}
                 onChange={e => setCustomEnd(e.target.value)}
-                style={{ width: 150 }}
+                className="sf-stats-range-date"
                 aria-label="Custom range end"
               />
-            </>
+            </div>
           )}
-          <div className="btn-group sf-color-switch" role="group" aria-label="Chart colours">
-            {[['desk', 'Desk colours'], ['subject', 'My colours']].map(([value, label]) => (
-              <Button key={value} size="sm" variant={chartColors === value ? 'primary' : 'light'}
-                aria-pressed={chartColors === value} onClick={() => setChartColors(value)}>
-                {label}
-              </Button>
-            ))}
-          </div>
-          <Form.Select
-            size="sm"
-            value={range}
-            onChange={e => setRange(e.target.value)}
-            style={{ width: 180 }}
-            aria-label="Statistics time range"
-            disabled={isEmpty}
-          >
-            {RANGE_OPTIONS.map(o => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Form.Select>
         </div>
       </div>
 
@@ -1748,14 +1739,14 @@ export default function Statistics() {
                 <Card.Body className="d-flex flex-column align-items-center justify-content-center">
                   <DonutChart
                     items={donutItems}
-                    totalLabel="Total Hours"
+                    totalLabel="Total time"
                     totalValue={`${totalHours}h`}
                   />
                   <div className="sf-donut-legend mt-3">
                     {breakdown.length === 0 && (
                       <div className="text-muted small">No subjects yet.</div>
                     )}
-                    {breakdown.map(b => {
+                    {breakdown.filter(b => totalMinutes === 0 || b.minutes > 0).map(b => {
                       const pct =
                         totalMinutes > 0 ? Math.round((b.minutes / totalMinutes) * 100) : 0;
                       return (
@@ -1786,7 +1777,7 @@ export default function Statistics() {
                       No time logged in this range.
                     </div>
                   )}
-                  {breakdown.map(b => {
+                  {breakdown.filter(b => totalMinutes === 0 || b.minutes > 0).map(b => {
                     const pct =
                       totalMinutes > 0 ? Math.round((b.minutes / totalMinutes) * 100) : 0;
                     return (
@@ -1798,7 +1789,7 @@ export default function Statistics() {
                               {b.name}
                             </span>
                             <span className="text-muted small">
-                              · {b.count} {b.count === 1 ? 'session' : 'sessions'} · focus{' '}
+                              {b.count} {b.count === 1 ? 'session' : 'sessions'} · focus{' '}
                               {b.avgFocus}
                             </span>
                           </div>
@@ -1816,6 +1807,11 @@ export default function Statistics() {
                       </div>
                     );
                   })}
+                  {totalMinutes > 0 && breakdown.some(b => b.minutes === 0) && (
+                    <p className="sf-breakdown-idle mb-0">
+                      No time this period: {breakdown.filter(b => b.minutes === 0).map(b => b.name).join(', ')}
+                    </p>
+                  )}
                 </Card.Body>
               </Card>
             </Col>

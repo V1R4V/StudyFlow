@@ -674,3 +674,146 @@ html[data-theme="dark"] .sf-app .sf-trend-day.is-selected { background: #3A2B1F 
   .desk-clock-fill, .desk-clock-knob, .desk-clock-tick, .desk-gauge-pointer, .desk-gauge-arc { transition: none; }
   .desk-transport, .desk-key { transition: none; }
 }
+
+/* ── Range dial: a recessed machined track with a raised orange key that slides between engraved stops ── */
+.sf-stats-range { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.sf-stats-range-custom { display: flex; align-items: center; gap: 8px; }
+html body .sf-stats-range-date { width: 164px; }
+.sf-range-dial {
+  --pad: 6px;
+  position: relative; display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  flex: 1 1 560px; max-width: 760px; min-height: 60px; padding: var(--pad); border-radius: 20px;
+  background:
+    radial-gradient(circle at 50% calc(100% - 7px), var(--desk-engrave) 1.2px, transparent 1.6px) var(--pad) 0 / calc((100% - 2 * var(--pad)) / var(--count)) 100% repeat-x,
+    linear-gradient(180deg, color-mix(in srgb, var(--desk-well-bg) 86%, #000 4%), var(--desk-well-bg));
+  box-shadow: var(--desk-recess), 0 1px 0 rgba(255, 255, 255, .7);
+}
+html[data-theme="dark"] .sf-range-dial { box-shadow: var(--desk-recess), 0 1px 0 rgba(255, 244, 230, .05); }
+.sf-range-dial-thumb {
+  position: absolute; top: var(--pad); bottom: calc(var(--pad) + 3px); left: var(--pad);
+  width: calc((100% - 2 * var(--pad)) / var(--count));
+  transform: translateX(calc(var(--index) * 100%));
+  transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
+  border-radius: 14px; background: var(--desk-orange-face); box-shadow: var(--desk-orange-shadow);
+}
+.sf-range-dial-thumb::after { /* specular line where the lamp catches the key's top edge */
+  content: ''; position: absolute; inset: 2px 12% auto; height: 40%; border-radius: 12px 12px 40% 40%;
+  background: linear-gradient(180deg, rgba(255, 244, 232, .55), rgba(255, 244, 232, 0)); pointer-events: none;
+}
+.sf-range-dial-stop {
+  position: relative; z-index: 1; display: grid; place-items: center; min-height: 44px; padding: 0 6px 6px;
+  border: 0; border-radius: 14px; background: none; color: var(--desk-muted);
+  font: 500 .9375rem/1 var(--desk-font); letter-spacing: -.01em; white-space: nowrap;
+  transition: color 160ms ease, transform 100ms ease-out;
+}
+.sf-range-dial-stop[aria-checked="true"] { color: #252525; }
+.sf-range-dial-stop:not([aria-checked="true"]):not(:disabled):active { transform: translateY(1px); color: var(--desk-ink); }
+@media (hover: hover) and (pointer: fine) { .sf-range-dial-stop:not([aria-checked="true"]):not(:disabled):hover { color: var(--desk-ink); } }
+.sf-range-dial-stop:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.sf-range-dial-stop:disabled { opacity: .5; }
+.sf-range-dial-short { display: none; }
+@media (max-width: 640px) {
+  .sf-range-dial { flex-basis: 100%; min-height: 52px; }
+  .sf-range-dial-stop { min-height: 36px; font-size: .8125rem; padding: 0 2px 6px; }
+  .sf-range-dial-long { display: none; }
+  .sf-stats-range-custom { flex: 1 1 100%; }
+  html body .sf-stats-range-custom .sf-stats-range-date { flex: 1 1 0; width: auto; min-width: 0; }
+  html body .sf-stats-range > .sf-stats-range-date { width: 100%; }
+  .sf-range-dial-short { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) { .sf-range-dial-thumb { transition-duration: 1ms; } }
+
+/* ── Material switch: a glossy knob in a recessed well (porcelain by day, brushed graphite by night) ── */
+.sf-material-switch {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px;
+  border: 0; background: none; color: var(--desk-ink); font: 500 .875rem/1 var(--desk-font);
+}
+.sf-material-switch-track {
+  position: relative; width: 58px; height: 34px; border-radius: 999px; padding: 4px;
+  background: linear-gradient(180deg, #E4E0DA, #F4F2EF 70%);
+  box-shadow: inset 0 2px 4px rgba(37, 30, 22, .2), inset 0 -1px 0 rgba(255, 255, 255, .9), 0 0 0 1px rgba(37, 30, 22, .08), 0 1px 0 #fff;
+  transition: background 240ms ease, box-shadow 240ms ease;
+}
+.sf-material-switch-knob {
+  position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #fff 0 20%, #F6F4F1 46%, #DCD7D0 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 3px 6px rgba(37, 30, 22, .28), 0 1px 2px rgba(37, 30, 22, .3);
+  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sf-material-switch[aria-checked="true"] .sf-material-switch-track {
+  background: linear-gradient(180deg, #F3C59B, #FFE2C7 75%);
+  box-shadow: inset 0 2px 4px rgba(150, 60, 0, .28), inset 0 -1px 0 rgba(255, 248, 240, .9), 0 0 0 1px rgba(201, 90, 12, .25), 0 1px 0 #fff;
+}
+.sf-material-switch[aria-checked="true"] .sf-material-switch-knob { transform: translateX(24px); }
+.sf-material-switch:active .sf-material-switch-knob { width: 30px; }
+.sf-material-switch[aria-checked="true"]:active .sf-material-switch-knob { transform: translateX(20px); }
+.sf-material-switch:focus-visible { outline: none; }
+.sf-material-switch:focus-visible .sf-material-switch-track { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+html[data-theme="dark"] .sf-material-switch-track {
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px), linear-gradient(180deg, #121110, #24211F);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .7), inset 0 -1px 0 rgba(255, 244, 230, .06), 0 0 0 1px rgba(0, 0, 0, .6);
+}
+html[data-theme="dark"] .sf-material-switch-knob {
+  background: radial-gradient(circle at 35% 28%, #F4F1EC 0 14%, #B9B3AC 48%, #6E6862 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 3px 8px rgba(0, 0, 0, .6);
+}
+html[data-theme="dark"] .sf-material-switch[aria-checked="true"] .sf-material-switch-track {
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px), linear-gradient(180deg, #2A1A0E, #3A2414);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .7), inset 0 -2px 0 rgba(255, 156, 66, .55), 0 0 0 1px rgba(0, 0, 0, .6), 0 0 14px -4px rgba(255, 156, 66, .5);
+}
+@media (prefers-reduced-motion: reduce) { .sf-material-switch-knob { transition-duration: 1ms; } }
+
+/* ── Keycap fidget: four sculpted caps on an aluminium plate; pressing only moves pixels, nothing is counted or stored ── */
+.sf-fidget .card-header { display: flex; align-items: center; justify-content: space-between; }
+.sf-fidget-sets { display: flex; gap: 6px; }
+.sf-fidget-swatch {
+  width: 24px; height: 24px; padding: 0; border: 0; border-radius: 8px; cursor: pointer;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18), 0 0 0 1px rgba(var(--desk-shadow-rgb), .14);
+}
+.sf-fidget-swatch.is-desk { background: linear-gradient(135deg, #F7F4EF 55%, #F97316 55%); }
+.sf-fidget-swatch.is-night { background: linear-gradient(135deg, #3A3632 55%, #F97316 55%); }
+.sf-fidget-swatch.is-jade { background: linear-gradient(135deg, #EFE6D2 55%, #2F8F7A 55%); }
+.sf-fidget-swatch[aria-checked="true"] { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18), 0 0 0 2px var(--desk-paper), 0 0 0 4px var(--desk-orange); }
+.sf-fidget-swatch:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+
+.sf-fidget-plate {
+  --cap-top: #FBF8F3; --cap-mid: #F1ECE5; --cap-wall: #E2DBD1; --cap-skirt: #C4BAAD; --cap-ink: #3A332C;
+  --acc-top: #FF9C42; --acc-mid: #F97316; --acc-wall: #E5640F; --acc-skirt: #B44E0A; --acc-ink: #252525; --acc-glow: rgba(249, 115, 22, .55);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 68px)); justify-content: center; gap: 10px; width: fit-content; max-width: 100%; margin: 0 auto; padding: 14px 14px 18px; border-radius: 20px;
+  background: linear-gradient(180deg, #E9E7E3, #D9D6D1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .85), inset 0 -1px 0 rgba(0, 0, 0, .08), 0 0 0 1px rgba(37, 30, 22, .1), 0 6px 14px -8px rgba(37, 30, 22, .35);
+}
+.sf-fidget-plate.is-night { --cap-top: #4A4540; --cap-mid: #3A3632; --cap-wall: #2D2A27; --cap-skirt: #141211; --cap-ink: #EDE6DD; }
+.sf-fidget-plate.is-jade {
+  --cap-top: #FAF4E6; --cap-mid: #EFE6D2; --cap-wall: #DED1B5; --cap-skirt: #B5A47F; --cap-ink: #5B4A26;
+  --acc-top: #4FB29B; --acc-mid: #2F8F7A; --acc-wall: #267463; --acc-skirt: #17483D; --acc-ink: #FFF8EC; --acc-glow: rgba(47, 143, 122, .5);
+}
+html[data-theme="dark"] .sf-fidget-plate {
+  background: linear-gradient(180deg, #2E2B28, #201E1C);
+  box-shadow: inset 0 1px 0 rgba(255, 244, 230, .08), inset 0 -1px 0 rgba(0, 0, 0, .5), 0 0 0 1px rgba(0, 0, 0, .55), 0 8px 18px -8px rgba(0, 0, 0, .7);
+}
+.sf-keycap {
+  --top: var(--cap-top); --mid: var(--cap-mid); --wall: var(--cap-wall); --skirt: var(--cap-skirt); --ink: var(--cap-ink);
+  position: relative; aspect-ratio: 1; padding: 5px 6px 9px; border: 0; border-radius: 14px; cursor: pointer;
+  background: linear-gradient(180deg, var(--mid), var(--wall));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 0 0 1px rgba(0, 0, 0, .12), 0 5px 0 var(--skirt), 0 9px 12px -4px rgba(0, 0, 0, .35);
+  transform: translateY(0);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none;
+}
+.sf-keycap.is-accent { --top: var(--acc-top); --mid: var(--acc-mid); --wall: var(--acc-wall); --skirt: var(--acc-skirt); --ink: var(--acc-ink); }
+.sf-keycap-top { /* the dished top face, inset from the walls like an SA-profile cap */
+  display: grid; place-items: center; height: 100%; border-radius: 10px;
+  background: radial-gradient(120% 90% at 50% 22%, var(--top), var(--mid) 70%);
+  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, .08), inset 0 1px 0 rgba(255, 255, 255, .55), 0 1px 2px rgba(0, 0, 0, .12);
+  color: var(--ink); font: 500 .8125rem/1 var(--desk-mono, ui-monospace, monospace); letter-spacing: .02em;
+}
+.sf-keycap:active, .sf-keycap.is-down {
+  transform: translateY(4px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 0 1px rgba(0, 0, 0, .14), 0 1px 0 var(--skirt), 0 2px 4px -1px rgba(0, 0, 0, .35);
+  transition-duration: 60ms;
+}
+.sf-keycap.is-accent:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 0 1px rgba(0, 0, 0, .14), 0 1px 0 var(--skirt), 0 0 22px 2px var(--acc-glow); }
+.sf-keycap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.sf-fidget-note { margin: 12px 0 0; color: var(--desk-muted); font-size: .8125rem; }
+@media (prefers-reduced-motion: reduce) { .sf-keycap:active { transform: none; } }
