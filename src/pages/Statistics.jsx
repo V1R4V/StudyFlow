@@ -1,7 +1,7 @@
 import { useTimeZone } from '../hooks/useTimeZone';
 import StudyTimingCard from '../components/StudyTimingCard';
 import { studyTimingSummary } from '../utils/sessionTiming';
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Container, Row, Col, Card, Form, Button, ButtonGroup } from 'react-bootstrap';
 import HelpTip from '../components/HelpTip';
@@ -230,9 +230,10 @@ function currentStreakDays(sessions, todayStr) {
 
 // SVG donut. Items: { label, value, color }. Empty state when total is 0.
 function DonutChart({ items, totalLabel, totalValue }) {
+  const gradientId = useId().replace(/:/g, '');
   const total = items.reduce((acc, i) => acc + i.value, 0);
-  const cx = 100;
-  const cy = 100;
+  const cx = 120;
+  const cy = 120;
   const radius = 78;
   const strokeWidth = 22;
   const circumference = 2 * Math.PI * radius;
@@ -245,21 +246,28 @@ function DonutChart({ items, totalLabel, totalValue }) {
     );
   }
 
-  let offset = 0;
   return (
     <svg
-      viewBox="0 0 200 200"
-      width="200"
-      height="200"
+      viewBox="0 0 240 240"
+      className="sf-donut-instrument"
       role="img"
       aria-label="Time distribution by subject"
     >
+      <defs>
+        <linearGradient id={`${gradientId}-surface`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="var(--desk-gauge-hi)" />
+          <stop offset="1" stopColor="var(--desk-gauge-lo)" />
+        </linearGradient>
+      </defs>
+      <circle cx={cx} cy={cy + 3} r="111" className="sf-donut-side" />
+      <circle cx={cx} cy={cy} r="111" fill={`url(#${gradientId}-surface)`} className="sf-donut-rim" />
+      <circle cx={cx} cy={cy} r="93" className="sf-donut-track-shadow" />
       <circle
         cx={cx}
         cy={cy}
         r={radius}
         fill="none"
-        stroke="var(--bg-light)"
+        stroke="var(--desk-well-bg)"
         strokeWidth={strokeWidth}
       />
       {items.map((item, i) => {
@@ -267,6 +275,7 @@ function DonutChart({ items, totalLabel, totalValue }) {
         const fraction = item.value / total;
         const dash = fraction * circumference;
         const gap = circumference - dash;
+        const offset = items.slice(0, i).reduce((sum, previous) => sum + previous.value / total * circumference, 0);
         const segment = (
           <circle
             key={i}
@@ -280,11 +289,12 @@ function DonutChart({ items, totalLabel, totalValue }) {
             strokeDashoffset={-offset}
             transform={`rotate(-90 ${cx} ${cy})`}
             strokeLinecap="butt"
+            className="sf-donut-segment"
           />
         );
-        offset += dash;
         return segment;
       })}
+      <circle cx={cx} cy={cy} r="64" fill={`url(#${gradientId}-surface)`} className="sf-donut-face" />
       <text
         x={cx}
         y={cy - 6}
@@ -1469,7 +1479,7 @@ export default function Statistics() {
     : `${rangeLabel} · ${startDate} → ${endDate}`;
 
   return (
-    <Container fluid className="sf-page">
+    <Container fluid className="sf-page sf-statistics-page">
       <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
         <div>
           <h1 className="mb-1">Statistics</h1>
@@ -1720,7 +1730,7 @@ export default function Statistics() {
           {/* Distribution row */}
           <Row className="g-3 mb-4">
             <Col lg={5}>
-              <Card className="h-100">
+              <Card className="h-100 sf-stats-distribution">
                 <Card.Header>Time Distribution</Card.Header>
                 <Card.Body className="d-flex flex-column align-items-center justify-content-center">
                   <DonutChart
@@ -1752,7 +1762,7 @@ export default function Statistics() {
             </Col>
 
             <Col lg={7}>
-              <Card className="h-100">
+              <Card className="h-100 sf-stats-breakdown">
                 <Card.Header>Subject Breakdown</Card.Header>
                 <Card.Body>
                   {breakdown.length === 0 && (
@@ -1767,9 +1777,9 @@ export default function Statistics() {
                     const pct =
                       totalMinutes > 0 ? Math.round((b.minutes / totalMinutes) * 100) : 0;
                     return (
-                      <div key={b.id} className="mb-3">
-                        <div className="d-flex justify-content-between align-items-center mb-1">
-                          <div className="d-flex align-items-center gap-2">
+                      <div key={b.id} className="sf-breakdown-row mb-3">
+                        <div className="sf-breakdown-heading d-flex justify-content-between align-items-center mb-1">
+                          <div className="sf-breakdown-info d-flex align-items-center gap-2">
                             <span className="sf-subject-pill" style={{ '--pill': b.color }}>
                               <span className="sf-subject-pill-dot" />
                               {b.name}
@@ -1787,7 +1797,7 @@ export default function Statistics() {
                         <div className="progress" style={{ height: 8 }}>
                           <div
                             className="progress-bar"
-                            style={{ width: `${pct}%`, background: b.color }}
+                            style={{ width: `${pct}%`, '--progress-color': b.color }}
                           />
                         </div>
                       </div>
