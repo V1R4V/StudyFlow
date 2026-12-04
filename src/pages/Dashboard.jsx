@@ -145,17 +145,19 @@ export default function Dashboard() {
         </Col>
       </Row>
 
-      <Row className="g-3 mb-4 align-items-start sf-row-natural">
-        <Col xl={3} md={6} className="order-2 order-xl-1"><WeeklyTrendCard weekly={weekly} selectedDate={selectedDate} onSelectDate={setSelectedDate} /></Col>
-        <Col xl={6} md={12} className="order-1 order-xl-2"><StudyTimer subjects={subjects} /></Col>
-        <Col xl={3} md={6} className="order-3"><TodayPlanCard selectedDate={selectedDate} /></Col>
-      </Row>
-      <Row className="g-3 mb-4">
-        <Col xl={8}><WeeklySubjectsCard weekly={weekly} /></Col>
-        <Col xl={4} className="d-flex flex-column gap-3 sf-dash-side">
-          <RemindersCard selectedDate={selectedDate} />
+      <Row className="g-3 mb-4 sf-dash-main">
+        <Col xl={3} md={6} className="order-2 order-xl-1 sf-dash-stack">
+          <WeeklyTrendCard weekly={weekly} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
           <KeycapFidget />
         </Col>
+        <Col xl={6} md={12} className="order-1 order-xl-2"><StudyTimer subjects={subjects} /></Col>
+        <Col xl={3} md={6} className="order-3 sf-dash-stack">
+          <TodayPlanCard selectedDate={selectedDate} />
+          <RemindersCard selectedDate={selectedDate} />
+        </Col>
+      </Row>
+      <Row className="g-3 mb-4">
+        <Col xs={12}><WeeklySubjectsCard weekly={weekly} /></Col>
       </Row>
       <RecentSessionsList sessions={sessions} subjects={subjects} selectedDate={selectedDate} />
     </Container>

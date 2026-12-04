@@ -851,7 +851,12 @@ html[data-theme="dark"] .sf-fidget-plate {
 .sf-keycap:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
 .sf-fidget-note { margin: 12px 0 0; color: var(--desk-muted); font-size: .8125rem; }
 @media (prefers-reduced-motion: reduce) { .sf-keycap:active { transform: none; } }
-/* Reminders stretch to fill the column; the fidget keeps its natural height so it is never clipped. */
-html body .sf-dash-side > .sf-rem-dash-card { height: auto !important; flex: 1 1 auto; min-height: 0; }
-html body .sf-dash-side > .sf-fidget { flex: none; }
+/* Dashboard side columns stack two cards beside the focus clock. Each keeps its own height except the
+   last, which takes the leftover space so all three columns end level with the clock. */
+.sf-dash-stack { display: flex; flex-direction: column; gap: 16px; }
+html body .sf-dash-stack > .card { height: auto !important; flex: none; }
+@media (min-width: 1200px) {
+  html body .sf-dash-stack > .card:last-child { flex: 1 1 auto; min-height: 0; }
+  .sf-dash-stack > .sf-fidget:last-child .card-body { display: flex; flex-direction: column; justify-content: center; }
+}
 .sf-fidget .card-body { padding-bottom: 20px; }
