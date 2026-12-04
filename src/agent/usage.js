@@ -66,3 +66,46 @@ export function dayTotals(jobs, startMs) {
   }
   return { requests, tokens, costUsd };
 }
+
+// What fills the context, in order, for the detailed view.
+export const CONTEXT_PARTS = [
+  { key: 'instructions', label: 'Agent instructions' },
+  { key: 'data', label: 'Your study data' },
+  { key: 'canvas', label: 'Canvas assignments' },
+  { key: 'calendar', label: 'Calendar events' },
+  { key: 'history', label: 'Earlier messages' },
+  { key: 'message', label: 'Your message' },
+  { key: 'setup', label: "Model's own setup" },
+  { key: 'request', label: 'Request, not split' },
+  { key: 'reply', label: 'Reply' },
+];
+const SENT_PARTS = ['instructions', 'data', 'canvas', 'calendar', 'history', 'message'];
+// shortcut: a flat characters-per-token estimate for JSON-heavy text; the totals stay exact.
+const CHARS_PER_TOKEN = 3.5;
+
+// The latest measured request split by part. The model reports one prompt
+// total; the worker records each part's characters, so parts are estimated in
+// proportion and whatever is left is the model's own setup. The reply is exact.
+// Returns [{ key, label, tokens }] (non-empty parts only) and whether it's estimated.
+export function contextParts(jobs) {
+  for (let i = jobs.length - 1; i >= 0; i -= 1) {
+    const usage = readUsage(jobs[i].usage);
+    const prompt = usage ? promptTokens(usage) : 0;
+    if (!prompt) continue;
+    const raw = jobs[i].usage?.parts;
+    const tokens = {};
+    if (raw && typeof raw === 'object') {
+      for (const key of SENT_PARTS) tokens[key] = num(raw[key]) / CHARS_PER_TOKEN;
+      const sent = SENT_PARTS.reduce((sum, key) => sum + tokens[key], 0);
+      const scale = sent > prompt ? prompt / sent : 1;
+      for (const key of SENT_PARTS) tokens[key] = Math.round(tokens[key] * scale);
+      tokens.setup = Math.max(0, prompt - SENT_PARTS.reduce((sum, key) => sum + tokens[key], 0));
+    } else {
+      tokens.request = prompt; // replies from before worker 6 carry no split
+    }
+    tokens.reply = usage.output;
+    const rows = CONTEXT_PARTS.filter(part => tokens[part.key] > 0).map(part => ({ ...part, tokens: tokens[part.key] }));
+    return { rows, estimated: Boolean(raw) };
+  }
+  return null;
+}

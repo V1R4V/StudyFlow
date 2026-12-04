@@ -145,6 +145,12 @@ export default function AgentChatList({
           {pinned.length > 0 && <h2 className="sf-chat-heading">Recent</h2>}
           <ul className="sf-chat-list">
             {recent.map((chat, i) => row(chat, 'recent', i))}
+            {!loaded && [0, 1, 2].map(n => (
+              <li key={n} className="sf-skeleton-row" aria-hidden="true">
+                <span className="sf-skeleton-line is-w2" />
+                <span className="sf-skeleton-line is-w3" />
+              </li>
+            ))}
             {loaded && !recent.length && !pinned.length && (
               <li className="sf-agent-chatempty">{searching ? 'No chats match.' : 'No chats yet. Your conversations will show up here.'}</li>
             )}

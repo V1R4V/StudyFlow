@@ -985,35 +985,118 @@ button.sf-chip { cursor: pointer; }
   font-weight: 650;
   color: var(--muted-strong);
 }
-.sf-context {
-  margin-left: auto;
-  flex-shrink: 0;
+.sf-context { position: relative; margin-left: auto; flex-shrink: 0; }
+.sf-context-btn {
   display: inline-flex;
   align-items: center;
-  gap: .55rem;
-  font-size: .72rem;
+  gap: .5rem;
+  min-height: 2rem;
+  padding: 0 .625rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: transparent;
+  font-size: .75rem;
   color: var(--muted-strong);
   font-variant-numeric: tabular-nums;
+  transition: background-color .15s ease, border-color .15s ease;
 }
-.sf-context-label { font-weight: 600; }
+@media (hover: hover) { .sf-context-btn:hover { background: var(--agent-panel); border-color: var(--agent-line); } }
+.sf-context-btn[aria-expanded="true"] { background: var(--agent-panel); border-color: var(--agent-line); }
+.sf-context-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sf-context-label { font-weight: 500; }
 .sf-context-bar {
   position: relative;
-  width: 5.5rem;
+  width: 4.5rem;
   height: .375rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text-dark) 9%, transparent);
+  background: color-mix(in srgb, var(--text-dark) 10%, transparent);
   overflow: hidden;
 }
 .sf-context-bar span {
   position: absolute;
-  inset: 0 auto 0 0;
+  inset: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 70%, #22b8a7), var(--primary));
-  transition: width .4s ease;
+  background: var(--primary);
+  transform-origin: left center;
+  transition: transform .3s cubic-bezier(0.23, 1, 0.32, 1);
 }
-.sf-context.is-high .sf-context-bar span { background: linear-gradient(90deg, #e0a13a, var(--danger)); }
-.sf-context.is-high .sf-context-num { color: var(--danger-text); font-weight: 650; }
+.sf-context.is-high .sf-context-bar span { background: var(--danger); }
+.sf-context.is-high .sf-context-num { color: var(--danger-text); font-weight: 600; }
 [data-theme="dark"] .sf-context.is-high .sf-context-num { color: var(--danger); }
+
+/* Detail panel: total, a bar split by part, then one row per part. */
+.sf-context-panel {
+  position: absolute;
+  top: calc(100% + .5rem);
+  right: 0;
+  z-index: 30;
+  width: min(21rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--agent-line);
+  border-radius: .875rem;
+  background: var(--agent-surface);
+  box-shadow: var(--agent-shadow);
+  color: var(--text-dark);
+  transform-origin: top right;
+  animation: sf-context-in .18s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes sf-context-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+.sf-context-panel-title { margin: 0 0 .75rem; font-size: .8125rem; font-weight: 500; color: var(--muted-strong); }
+.sf-context-total { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: .5rem; font-variant-numeric: tabular-nums; }
+.sf-context-total span:first-child { font-size: 1.125rem; font-weight: 500; }
+.sf-context-total span:last-child { font-size: .8125rem; color: var(--muted-strong); }
+.sf-context-stack { display: flex; gap: 2px; height: .5rem; margin-bottom: .875rem; border-radius: 999px; overflow: hidden; }
+.sf-context-stack span { flex-basis: 0; min-width: 3px; }
+.sf-context-stack span:last-child { min-width: 0; }
+.sf-context-rows { margin: 0; padding: 0; list-style: none; display: grid; gap: .375rem; font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.sf-context-rows li { display: grid; grid-template-columns: .625rem 1fr auto 3.25rem; align-items: center; gap: .625rem; }
+.sf-context-row-label { color: var(--text-dark); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-context-row-num { color: var(--text-dark); text-align: right; }
+.sf-context-row-pct { color: var(--muted-strong); text-align: right; }
+.sf-context-rows .is-free-row .sf-context-row-label, .sf-context-rows .is-free-row .sf-context-row-num { color: var(--muted-strong); }
+.sf-context-swatch { width: .625rem; height: .625rem; border-radius: .1875rem; }
+.sf-context-panel-note { margin: .875rem 0 0; font-size: .75rem; line-height: 1.5; color: var(--muted-strong); }
+.sf-context-panel-title + .sf-context-panel-note { margin-top: 0; }
+:is(.sf-context-stack, .sf-context-rows) .is-instructions { background: #8b95a7; }
+:is(.sf-context-stack, .sf-context-rows) .is-data { background: var(--primary); }
+:is(.sf-context-stack, .sf-context-rows) .is-canvas { background: #e0793a; }
+:is(.sf-context-stack, .sf-context-rows) .is-calendar { background: #2fa36a; }
+:is(.sf-context-stack, .sf-context-rows) .is-history { background: #d4a72c; }
+:is(.sf-context-stack, .sf-context-rows) .is-message { background: #4fb3d9; }
+:is(.sf-context-stack, .sf-context-rows) .is-setup { background: #6b7280; }
+:is(.sf-context-stack, .sf-context-rows) .is-request { background: var(--primary); }
+:is(.sf-context-stack, .sf-context-rows) .is-reply { background: #22b8a7; }
+.sf-context-stack .is-free, .sf-context-swatch.is-free { background: color-mix(in srgb, var(--text-dark) 10%, transparent); }
+
+/* Reply placeholder while the Mac answers: lines in the shape of a reply,
+   with one sheen sweeping across. CSS animation, so it stays smooth while the
+   page is busy. */
+.sf-skeleton { display: grid; gap: .625rem; padding: .25rem 0 .5rem; }
+.sf-skeleton-line {
+  position: relative;
+  height: .75rem;
+  border-radius: .375rem;
+  background: color-mix(in srgb, var(--text-dark) 7%, transparent);
+  overflow: hidden;
+}
+.sf-skeleton-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text-dark) 9%, transparent) 50%, transparent);
+  transform: translateX(-100%);
+  animation: sf-sheen 1.6s linear infinite;
+}
+.sf-skeleton-line:nth-child(2)::after { animation-delay: .08s; }
+.sf-skeleton-line:nth-child(3)::after { animation-delay: .16s; }
+@keyframes sf-sheen { to { transform: translateX(100%); } }
+.sf-skeleton-line.is-w1 { width: 92%; }
+.sf-skeleton-line.is-w2 { width: 78%; }
+.sf-skeleton-line.is-w3 { width: 54%; }
+.sf-skeleton-chip { width: 11rem; height: 2.25rem; border-radius: .75rem; }
+.sf-skeleton.is-rows { gap: .5rem; padding: .25rem 0; }
+.sf-skeleton-row { display: grid; gap: .375rem; padding: .625rem .75rem; }
+.sf-skeleton-row .sf-skeleton-line { height: .625rem; }
 
 /* Live status while the Mac answers */
 .sf-live {
@@ -1226,7 +1309,8 @@ button.sf-chip { cursor: pointer; }
   .sf-toolbtn { width: 2.75rem; height: 2.75rem; }
   .sf-ghostbtn { min-height: 2.75rem; }
   .sf-chat-menu button { min-height: 2.75rem; }
-  .sf-context-bar { width: 3.5rem; }
+  .sf-context-bar { width: 3rem; }
+  .sf-context-btn { min-height: 2.75rem; }
 }
 @media (max-width: 575.98px) {
   .sf-usage-chip { overflow-x: auto; max-width: 100%; }
@@ -1238,7 +1322,8 @@ button.sf-chip { cursor: pointer; }
   .sf-msg-error-actions { margin-left: 0; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sf-chat-menu, .sf-live, .sf-agent-toast { animation: none; }
-  .sf-context-bar span, .sf-chat-row, .sf-ghostbtn, .sf-toolbtn { transition: none; }
+  .sf-chat-menu, .sf-live, .sf-agent-toast, .sf-context-panel { animation: none; }
+  .sf-skeleton-line::after { animation: none; opacity: 0; }
+  .sf-context-bar span, .sf-context-btn, .sf-chat-row, .sf-ghostbtn, .sf-toolbtn { transition: none; }
   .sf-item-mark.is-undoing { animation: none; }
 }

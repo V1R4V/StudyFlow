@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chatContext, dayTotals, formatCost, formatDuration, formatTokens, readUsage } from '../src/agent/usage.js';
+import { chatContext, contextParts, dayTotals, formatCost, formatDuration, formatTokens, readUsage } from '../src/agent/usage.js';
 import { explainJobError, stageOf } from '../src/agent/jobStatus.js';
 import { arrangeChats, metaDoc, movePinned } from '../src/agent/chats.js';
 import { parseResults, readUndo } from '../src/agent/proposal.js';
@@ -190,4 +190,26 @@ test('the step trail keeps pipeline order, latest notes, and fills in the first 
   trail = addStage(trail, 'canvas', '');
   assert.deepEqual(trail, [{ key: 'reading', note: '' }, { key: 'canvas', note: '6 assignments due' }, { key: 'thinking', note: 'With Sonnet' }]);
   assert.equal(addStage(trail, 'queued'), trail);
+});
+
+test('contextParts splits the reported prompt by part and keeps totals exact', () => {
+  const usage = { inputTokens: 1000, cacheReadTokens: 9000, outputTokens: 500, contextWindow: 272000,
+    parts: { instructions: 7000, data: 14000, canvas: 3500, calendar: 0, history: 7000, message: 350 } };
+  const { rows, estimated } = contextParts([{ usage }]);
+  const by = Object.fromEntries(rows.map(r => [r.key, r.tokens]));
+  assert.equal(estimated, true);
+  assert.equal(by.instructions, 2000);
+  assert.equal(by.calendar, undefined); // empty parts are left out
+  assert.equal(by.reply, 500);
+  const sent = rows.filter(r => r.key !== 'reply').reduce((sum, r) => sum + r.tokens, 0);
+  assert.equal(sent, 10000); // parts plus the model's own setup add up to the reported prompt
+  const old = contextParts([{ usage: { inputTokens: 800, outputTokens: 50 } }]);
+  assert.deepEqual(old.rows.map(r => r.key), ['request', 'reply']);
+  assert.equal(old.estimated, false);
+  assert.equal(contextParts([{ status: 'queued' }]), null);
+});
+
+test('contextParts never shows more sent tokens than the model reported', () => {
+  const { rows } = contextParts([{ usage: { inputTokens: 100, outputTokens: 0, parts: { data: 35000 } } }]);
+  assert.deepEqual(rows, [{ key: 'data', label: 'Your study data', tokens: 100 }]);
 });

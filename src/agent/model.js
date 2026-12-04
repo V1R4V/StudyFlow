@@ -32,4 +32,4 @@ export const requestedModel = value => (typeof value === 'string' && ALIASES.has
 
 // The worker writes this into its status document. The page uses it to tell
 // the student when the Mac runs older code than the page expects.
-export const WORKER_VERSION = 5;
+export const WORKER_VERSION = 6;
