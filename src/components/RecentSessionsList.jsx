@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
-import { Card, Form } from 'react-bootstrap';
+import { Card } from 'react-bootstrap';
 import CardExpand from './CardExpand';
+import RangeDial from './RangeDial';
 import { useTheme } from '../context/ThemeContext';
 import { displaySubjects, useChartColors } from '../utils/subjectColors';
 import { sessionMatchesSubject, localDateString, shiftDateStr } from '../utils/sessions';
@@ -22,9 +23,9 @@ function formatDuration(seconds) {
 }
 
 const RANGE_OPTIONS = [
-  { value: 'today', label: 'Today' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: 'all', label: 'All time' },
+  { value: 'today', label: 'Today', short: 'Day' },
+  { value: '7d', label: '7 days', short: '7d' },
+  { value: 'all', label: 'All time', short: 'All' },
 ];
 
 export default function RecentSessionsList(props) {
@@ -54,17 +55,13 @@ export default function RecentSessionsList(props) {
       <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
         <span>Recent sessions</span>
         <div className="d-flex align-items-center gap-2">
-          <Form.Select
-            size="sm"
+          <RangeDial
+            compact
+            options={RANGE_OPTIONS.map(o => (o.value === 'today' && selectedDate !== localDateString() ? { ...o, label: 'Selected day' } : o))}
             value={range}
-            onChange={e => setRange(e.target.value)}
-            style={{ width: 150 }}
-            aria-label="Time range filter"
-          >
-            {RANGE_OPTIONS.map(o => (
-              <option key={o.value} value={o.value}>{o.value === 'today' && selectedDate !== localDateString() ? 'Selected day' : o.label}</option>
-            ))}
-          </Form.Select>
+            onChange={setRange}
+            label="Time range filter"
+          />
           <CardExpand to="/app/sessions" label="Open Sessions" />
         </div>
       </Card.Header>

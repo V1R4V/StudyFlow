@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Container, Card, Form, Table, Button, Row, Col, Badge, Alert } from 'react-bootstrap';
 import EndSessionModal from '../components/EndSessionModal';
 import KpiCard from '../components/KpiCard';
+import RangeDial from '../components/RangeDial';
 import Icon from '../components/Icon';
 import { useStudyData } from '../context/StudyDataContext';
 import { sessionMatchesSubject, localDateString, shiftDateStr, getSessionMinutes } from '../utils/sessions';
@@ -134,13 +135,13 @@ function Stars({ rating }) {
 }
 
 const DATE_RANGES = [
-  { value: 'all', label: 'All time' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: '90d', label: 'Last 90 days' },
-  { value: 'thisWeek', label: 'This week (Sun–Sat)' },
-  { value: 'thisMonth', label: 'This month' },
-  { value: 'custom', label: 'Custom range…' },
+  { value: 'thisWeek', label: 'This week', short: 'Wk' },
+  { value: '7d', label: '7 days', short: '7d' },
+  { value: 'thisMonth', label: 'This month', short: 'Mo' },
+  { value: '30d', label: '30 days', short: '30d' },
+  { value: '90d', label: '90 days', short: '90d' },
+  { value: 'all', label: 'All time', short: 'All' },
+  { value: 'custom', label: 'Custom', short: 'Pick' },
 ];
 
 const GROUPINGS = [
@@ -598,8 +599,11 @@ export default function Sessions() {
 
       <Card className="mb-3">
         <Card.Body className="py-3">
+          <div className="sf-stats-range mt-0 mb-3">
+            <RangeDial options={DATE_RANGES} value={dateRange} onChange={value => setFilterParam('range', value)} label="Date range" />
+          </div>
           <Row className="g-3 align-items-end">
-            <Col md={3} sm={6}>
+            <Col md={4} sm={6}>
               <Form.Group controlId="filter-subject">
                 <Form.Label className="small text-muted mb-1">Subject</Form.Label>
                 <Form.Select
@@ -614,21 +618,7 @@ export default function Sessions() {
                 </Form.Select>
               </Form.Group>
             </Col>
-            <Col md={3} sm={6}>
-              <Form.Group controlId="filter-range">
-                <Form.Label className="small text-muted mb-1">Date range</Form.Label>
-                <Form.Select
-                  size="sm"
-                  value={dateRange}
-                  onChange={e => setFilterParam('range', e.target.value)}
-                >
-                  {DATE_RANGES.map(r => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
-                </Form.Select>
-              </Form.Group>
-            </Col>
-            <Col md={3} sm={6}>
+            <Col md={4} sm={6}>
               <Form.Group controlId="filter-grouping">
                 <Form.Label className="small text-muted mb-1">Aggregate by</Form.Label>
                 <Form.Select
@@ -642,7 +632,7 @@ export default function Sessions() {
                 </Form.Select>
               </Form.Group>
             </Col>
-            <Col md={3} sm={6} className="d-flex justify-content-md-end">
+            <Col md={4} sm={12} className="d-flex justify-content-md-end">
               <Button
                 size="sm"
                 variant="outline-secondary"

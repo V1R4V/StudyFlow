@@ -1,6 +1,6 @@
 // A machined detent track: a raised key slides between engraved stops.
 // Keyboard: arrow keys move between stops, like a native radio group.
-export default function RangeDial({ options, value, onChange, disabled = false, label }) {
+export default function RangeDial({ options, value, onChange, disabled = false, label, compact = false }) {
   const index = Math.max(0, options.findIndex(o => o.value === value));
 
   const onKeyDown = event => {
@@ -14,7 +14,7 @@ export default function RangeDial({ options, value, onChange, disabled = false, 
 
   return (
     <div
-      className="sf-range-dial"
+      className={`sf-range-dial${compact ? ' is-compact' : ''}`}
       role="radiogroup"
       aria-label={label}
       aria-disabled={disabled || undefined}

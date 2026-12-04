@@ -721,6 +721,10 @@ html[data-theme="dark"] .sf-range-dial { box-shadow: var(--desk-recess), 0 1px 0
   html body .sf-stats-range > .sf-stats-range-date { width: 100%; }
   .sf-range-dial-short { display: inline; }
 }
+.sf-range-dial.is-compact { --pad: 4px; flex: none; width: 300px; min-height: 42px; border-radius: 14px; }
+.sf-range-dial.is-compact .sf-range-dial-thumb { bottom: calc(var(--pad) + 2px); border-radius: 10px; }
+.sf-range-dial.is-compact .sf-range-dial-stop { min-height: 32px; padding: 0 4px 4px; font-size: .8125rem; border-radius: 10px; }
+@media (max-width: 640px) { .sf-range-dial.is-compact { width: 100%; } .sf-range-dial.is-compact .sf-range-dial-long { display: inline; } .sf-range-dial.is-compact .sf-range-dial-short { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sf-range-dial-thumb { transition-duration: 1ms; } }
 
 /* ── Metal switch, one look for every switch in the app (Statistics, Settings/Mantine, Bootstrap):

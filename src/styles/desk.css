@@ -1286,6 +1286,8 @@ html body .btn-primary.disabled {
   html body :is(.form-control, .form-select) { border-radius: 14px; }
   html body .sf-range-dial { border-radius: 26px; }
   html body .sf-range-dial-thumb, html body .sf-range-dial-stop { border-radius: 18px; }
+  html body .sf-range-dial.is-compact { border-radius: 18px; }
+  html body .sf-range-dial.is-compact :is(.sf-range-dial-thumb, .sf-range-dial-stop) { border-radius: 13px; }
   html body .sf-keycap { border-radius: 18px; }
   html body .sf-keycap-top { border-radius: 13px; }
 }
