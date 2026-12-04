@@ -101,10 +101,13 @@ service cloud.firestore {
         'dailyGoal',
         'weeklyGoal',
         'totalTimeSpent',
-        'createdAt'
+        'createdAt',
+        'icon'
       ])
       && (data.id is number || data.id is string)
       && isShortString(data.name, 60)
+      && (!data.keys().hasAny(['icon'])
+        || (data.icon is string && data.icon.matches('^(auto|mark:[a-z-]{1,24}|glyph:[a-z-]{1,24})$')))
       && isOptionalColor(data, 'color')
       && isOptionalNumberInRange(data, 'dailyGoal', 0, 24)
       && isOptionalNumberInRange(data, 'weeklyGoal', 0, 168)

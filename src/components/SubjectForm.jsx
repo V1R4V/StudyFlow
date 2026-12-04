@@ -1,6 +1,8 @@
 import { useState, useRef } from 'react';
 import { Card, Form, Button, Alert } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
+import SubjectIconTile from './SubjectIconTile';
+import { DESK_MARKS, GLYPH_GROUPS, isSubjectIcon, resolveSubjectIcon } from '../utils/subjectIcons';
 
 const RAINBOW_GRADIENT =
   'conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #84cc16, #10b981, #06b6d4, #3b82f6, #8b5cf6, #d946ef, #ec4899, #ef4444)';
@@ -30,6 +32,7 @@ export default function SubjectForm(props) {
 
   const [name, setName] = useState(initial?.name ?? '');
   const [color, setColor] = useState(initial?.color ?? COLOR_OPTIONS[0].value);
+  const [icon, setIcon] = useState(isSubjectIcon(initial?.icon) ? initial.icon : 'auto');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const colorInputRef = useRef(null);
@@ -51,11 +54,12 @@ export default function SubjectForm(props) {
     setSaving(true);
     try {
       if (isEdit) {
-        await onSave({ name: trimmedName, color });
+        await onSave({ name: trimmedName, color, icon });
       } else {
-        await onAdd({ id: Date.now(), name: trimmedName, color, dailyGoal: 0, weeklyGoal: 0, totalTimeSpent: 0 });
+        await onAdd({ id: Date.now(), name: trimmedName, color, icon, dailyGoal: 0, weeklyGoal: 0, totalTimeSpent: 0 });
         setName('');
         setColor(COLOR_OPTIONS[0].value);
+        setIcon('auto');
       }
     } catch {
       setError('Your subject could not be saved. Please try again.');
@@ -88,87 +92,129 @@ export default function SubjectForm(props) {
             </Alert>
           )}
 
-          <Form.Group controlId="subject-name" className="mb-3">
-            <Form.Label>Subject Name</Form.Label>
-            <Form.Control
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="e.g. Organic Chemistry"
-              maxLength={MAX_NAME}
-              required
-              aria-required="true"
-            />
-          </Form.Group>
-
-          <fieldset className="mb-3">
-            <Form.Label as="legend" className="form-label">Assign Color</Form.Label>
-            <div
-              role="radiogroup"
-              aria-label="Subject color"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(5, 1fr)',
-                gap: '0.5rem',
-                maxWidth: 220,
-              }}
-            >
-              {COLOR_OPTIONS.map(c => (
-                <button
-                  key={c.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={color === c.value}
-                  aria-label={c.name}
-                  title={c.name}
-                  onClick={() => setColor(c.value)}
-                  className="sf-color-dot"
-                  style={{
-                    background: c.value,
-                    boxShadow:
-                      color === c.value ? `0 0 0 3px white, 0 0 0 5px ${c.value}` : 'none',
-                  }}
+          <div className="sf-subject-form-grid">
+            <div className="sf-subject-form-main">
+              <Form.Group controlId="subject-name" className="mb-3">
+                <Form.Label>Name</Form.Label>
+                <Form.Control
+                  type="text"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  placeholder="e.g. Organic Chemistry"
+                  maxLength={MAX_NAME}
+                  required
+                  aria-required="true"
                 />
-              ))}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={isCustomColor}
-                aria-label="Custom color"
-                title="Custom color"
-                onClick={() => colorInputRef.current?.click()}
-                className="sf-color-dot"
-                style={{
-                  background: isCustomColor ? color : RAINBOW_GRADIENT,
-                  boxShadow: isCustomColor
-                    ? `0 0 0 3px white, 0 0 0 5px ${color}`
-                    : 'none',
-                  cursor: 'pointer',
-                }}
-              />
-              <input
-                ref={colorInputRef}
-                type="color"
-                value={color}
-                onChange={e => setColor(e.target.value)}
-                aria-hidden="true"
-                tabIndex={-1}
-                style={{
-                  position: 'absolute',
-                  width: 0,
-                  height: 0,
-                  opacity: 0,
-                  pointerEvents: 'none',
-                }}
-              />
+              </Form.Group>
+
+              <fieldset className="mb-3">
+                <Form.Label as="legend" className="form-label">Color</Form.Label>
+                <div
+                  role="radiogroup"
+                  aria-label="Subject color"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(5, 1fr)',
+                    gap: '0.5rem',
+                    maxWidth: 220,
+                  }}
+                >
+                  {COLOR_OPTIONS.map(c => (
+                    <button
+                      key={c.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={color === c.value}
+                      aria-label={c.name}
+                      title={c.name}
+                      onClick={() => setColor(c.value)}
+                      className="sf-color-dot"
+                      style={{
+                        background: c.value,
+                        boxShadow:
+                          color === c.value ? `0 0 0 3px white, 0 0 0 5px ${c.value}` : 'none',
+                      }}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isCustomColor}
+                    aria-label="Custom color"
+                    title="Custom color"
+                    onClick={() => colorInputRef.current?.click()}
+                    className="sf-color-dot"
+                    style={{
+                      background: isCustomColor ? color : RAINBOW_GRADIENT,
+                      boxShadow: isCustomColor
+                        ? `0 0 0 3px white, 0 0 0 5px ${color}`
+                        : 'none',
+                      cursor: 'pointer',
+                    }}
+                  />
+                  <input
+                    ref={colorInputRef}
+                    type="color"
+                    value={color}
+                    onChange={e => setColor(e.target.value)}
+                    aria-hidden="true"
+                    tabIndex={-1}
+                    style={{
+                      position: 'absolute',
+                      width: 0,
+                      height: 0,
+                      opacity: 0,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                </div>
+              </fieldset>
+              <div className="sf-subject-preview mb-3" aria-live="polite">
+                <SubjectIconTile icon={resolveSubjectIcon({ name, icon })} color={color} />
+                <div className="min-w-0">
+                  <div className="sf-subject-preview-name">{name.trim() || 'New subject'}</div>
+                  <div className="small text-muted">{icon === 'auto' ? 'Icon picked from the name' : 'Your pick'}</div>
+                </div>
+              </div>
+              <p className="small text-muted mb-4">Weekly goals and schedules live in <Link to="/app/command">Command Center</Link>.</p>
+
+              <Button type="submit" variant="primary" className="w-100" disabled={saving}>
+                {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Save subject'}
+              </Button>
             </div>
-          </fieldset>
-
-          <p className="small text-muted mb-4">Weekly goals and schedules live in <Link to="/app/command">Command Center</Link>.</p>
-
-          <Button type="submit" variant="primary" className="w-100" disabled={saving}>
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Save subject'}
-          </Button>
+            <fieldset className="sf-subject-form-icons">
+              <Form.Label as="legend" className="form-label">Icon</Form.Label>
+              <div className="sf-icon-picker" role="radiogroup" aria-label="Subject icon">
+                {[
+                  ['Desk objects', [['auto', 'Auto'], ...DESK_MARKS.map(([key, label]) => [`mark:${key}`, label])]],
+                  ...GLYPH_GROUPS.map(([group, glyphs]) => [group, glyphs.map(([key, label]) => [`glyph:${key}`, label])]),
+                ].map(([group, options]) => (
+                  // key: group names are fixed and unique, so they identify each section between renders.
+                  <div key={group} className="sf-icon-picker-group">
+                    <span className="sf-icon-picker-label">{group}</span>
+                    <div className="sf-icon-picker-grid">
+                      {options.map(([value, label]) => (
+                        // key: the icon value ('mark:flask', 'glyph:dna') is unique and never changes.
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={icon === value}
+                          aria-label={value === 'auto' ? 'Auto: pick from the name' : label}
+                          title={value === 'auto' ? 'Picked from the subject name' : label}
+                          className="sf-icon-option"
+                          onClick={() => setIcon(value)}
+                        >
+                          <SubjectIconTile icon={resolveSubjectIcon({ name, icon: value })} color={color} size={44} />
+                          <span>{label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+          </div>
         </Form>
       </Card.Body>
     </Card>

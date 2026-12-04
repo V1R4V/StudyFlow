@@ -895,15 +895,59 @@ html body .sf-app .sf-dashboard-page .card[data-lit="true"]:not(.sf-card-kpi)::b
 
 /* Gemini desk art: subject marks are porcelain (or graphite) tiles, empty states are small light-only scenes. */
 .sf-subject-mark {
-  flex: none; display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden;
-  border-radius: 16px; background: var(--desk-canvas);
-  box-shadow: 0 0 0 1px var(--desk-line), 0 3px 0 var(--mark-color), 0 8px 14px -8px rgba(0, 0, 0, .35);
+  --mark-size: 56px;
+  position: relative; flex: none; display: grid; place-items: center; overflow: hidden;
+  width: var(--mark-size); height: var(--mark-size); border-radius: calc(var(--mark-size) * .29);
+  color: var(--mark-color);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--mark-color) 9%, #FFFFFF), color-mix(in srgb, var(--mark-color) 20%, #EEE9E3));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 0 0 1px color-mix(in srgb, var(--mark-color) 28%, transparent),
+    0 3px 0 color-mix(in srgb, var(--mark-color) 72%, #000 8%),
+    0 8px 14px -8px rgba(60, 30, 10, .4);
 }
-.sf-subject-mark img { width: 100%; height: 100%; object-fit: cover; }
-@supports (corner-shape: squircle) { html body .sf-subject-mark { corner-shape: squircle; border-radius: 22px; } }
+.sf-subject-mark img { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
+.sf-subject-mark svg { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .9)); }
+.sf-subject-mark-letter { font: 600 calc(var(--mark-size) * .42)/1 var(--desk-font); }
+html[data-theme="dark"] .sf-subject-mark {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--mark-color) 18%, #3A3531), color-mix(in srgb, var(--mark-color) 9%, #211E1B));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 230, .09),
+    0 0 0 1px color-mix(in srgb, var(--mark-color) 38%, transparent),
+    0 3px 0 color-mix(in srgb, var(--mark-color) 55%, #000),
+    0 8px 14px -8px rgba(0, 0, 0, .65);
+}
+html[data-theme="dark"] .sf-subject-mark img { mix-blend-mode: screen; }
+html[data-theme="dark"] .sf-subject-mark svg { filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .55)); }
+@supports (corner-shape: squircle) { html body .sf-subject-mark { corner-shape: squircle; border-radius: calc(var(--mark-size) * .4); } }
+
+/* Subject icon picker */
+.sf-icon-picker { display: grid; gap: 14px; overflow-y: auto; padding: 4px 6px 8px 2px; }
+.sf-icon-picker-group { display: grid; gap: 8px; }
+.sf-icon-picker-label { font: 500 .8125rem/1.2 var(--desk-font); color: var(--desk-muted); }
+.sf-icon-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 10px; }
+.sf-icon-option {
+  display: grid; justify-items: center; gap: 4px; padding: 6px 2px 4px; border: 0; border-radius: 14px; background: none;
+  color: var(--desk-muted); font: 500 .6875rem/1.2 var(--desk-font); text-align: center;
+  transition: background-color 140ms ease, transform 100ms ease-out;
+}
+.sf-icon-option:active { transform: translateY(1px); }
+.sf-icon-option[aria-checked="true"] { background: color-mix(in srgb, var(--desk-orange) 12%, transparent); color: var(--desk-ink); box-shadow: inset 0 0 0 2px var(--desk-orange); }
+.sf-icon-option:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .sf-icon-option:not([aria-checked="true"]):hover { background: color-mix(in srgb, var(--desk-ink) 5%, transparent); color: var(--desk-ink); } }
 .sf-desk-scene {
   display: block; width: min(240px, 70%); height: auto; margin: 0 auto 8px; mix-blend-mode: multiply;
   -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
 }
 .sf-rem-empty .sf-desk-scene { width: 132px; margin-bottom: 4px; }
 html[data-theme="dark"] .sf-desk-scene { display: none; }
+.sf-subject-form-grid { display: grid; gap: 24px; }
+.sf-subject-form-icons { min-width: 0; }
+.sf-subject-preview { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 18px; background: var(--desk-well-bg); box-shadow: var(--desk-recess); }
+.sf-subject-preview-name { font: 600 1.0625rem/1.25 var(--desk-font); color: var(--desk-ink); overflow-wrap: break-word; }
+@media (min-width: 992px) {
+  .sf-subject-form-grid { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 32px; }
+  /* The picker scrolls inside the height of the left column, so the form never grows past it. */
+  .sf-subject-form-icons { position: relative; display: flex; flex-direction: column; padding-left: 32px; border-left: 1px solid var(--desk-line); }
+  .sf-subject-form-icons .sf-icon-picker { position: absolute; inset: 32px 0 0 32px; max-height: none; }
+}

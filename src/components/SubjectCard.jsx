@@ -3,13 +3,11 @@ import { Link } from 'react-router-dom';
 import { subjectKey } from '../utils/plan';
 import Icon from './Icon';
 import { useSubjectPaint } from '../hooks/useSubjectPaint';
-import { useTheme } from '../context/ThemeContext';
-import { subjectMark } from '../utils/subjectMark';
+import SubjectIconTile from './SubjectIconTile';
+import { resolveSubjectIcon } from '../utils/subjectIcons';
 
 export default function SubjectCard({ subject, onEdit, onDelete }) {
   const paint = useSubjectPaint();
-  const { theme } = useTheme();
-  const mark = subjectMark(subject.name);
   function handleDelete() {
     if (window.confirm(`Delete "${subject.name}"?`)) onDelete(subject.id);
   }
@@ -18,13 +16,7 @@ export default function SubjectCard({ subject, onEdit, onDelete }) {
       <Card.Body>
         <div className="d-flex align-items-center justify-content-between gap-3 mb-4">
           <div className="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-            {mark ? (
-              <span className="sf-subject-mark" style={{ '--mark-color': paint(subject) }}>
-                <img src={`/desk/mark-${mark}-${theme === 'dark' ? 'dark' : 'light'}.webp`} alt="" width="56" height="56" />
-              </span>
-            ) : (
-              <div className="sf-subject-icon sf-subject-icon-lg" style={{ background: paint(subject) }}>{subject.name?.[0]?.toUpperCase() || '?'}</div>
-            )}
+            <SubjectIconTile icon={resolveSubjectIcon(subject)} color={paint(subject)} />
             <h2 className="h5 mb-0 sf-subject-name">{subject.name}</h2>
           </div>
           <div className="d-flex gap-2 flex-shrink-0">
