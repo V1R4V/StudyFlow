@@ -1,4 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react';
+import {
+  AgentSkeleton, CommandCenterSkeleton, DashboardSkeleton, PageSkeleton, RemindersSkeleton,
+  SessionsSkeleton, StatisticsSkeleton, SubjectsSkeleton, WhenLoaded,
+} from './components/Skeleton';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Spinner } from 'react-bootstrap';
 import { trackPageView } from './services/firebase';
@@ -74,6 +78,16 @@ function AuthGate({ children }) {
   return children;
 }
 
+// While a page's code downloads or its study data loads, show that page's
+// skeleton inside the app layout, so the sidebar stays put.
+function Page({ skeleton, children }) {
+  return (
+    <Suspense fallback={skeleton}>
+      <WhenLoaded skeleton={skeleton}>{children}</WhenLoaded>
+    </Suspense>
+  );
+}
+
 function RouteFallback() {
   return (
     <main
@@ -107,14 +121,14 @@ function AppRoutes() {
               : <Landing />}
         />
         <Route path="/app" element={<Layout />}>
-          <Route index element={<Dashboard />} />
-          <Route path="command" element={<CommandCenter />} />
-          <Route path="subjects" element={<SubjectManager />} />
-          <Route path="sessions" element={<Sessions />} />
-          <Route path="statistics" element={<Statistics />} />
-          <Route path="reminders" element={<Reminders />} />
-          <Route path="agent" element={<Agent />} />
-          <Route path="settings" element={<Settings />} />
+          <Route index element={<Page skeleton={<DashboardSkeleton />}><Dashboard /></Page>} />
+          <Route path="command" element={<Page skeleton={<CommandCenterSkeleton />}><CommandCenter /></Page>} />
+          <Route path="subjects" element={<Page skeleton={<SubjectsSkeleton />}><SubjectManager /></Page>} />
+          <Route path="sessions" element={<Page skeleton={<SessionsSkeleton />}><Sessions /></Page>} />
+          <Route path="statistics" element={<Page skeleton={<StatisticsSkeleton />}><Statistics /></Page>} />
+          <Route path="reminders" element={<Page skeleton={<RemindersSkeleton />}><Reminders /></Page>} />
+          <Route path="agent" element={<Suspense fallback={<AgentSkeleton />}><Agent /></Suspense>} />
+          <Route path="settings" element={<Suspense fallback={<PageSkeleton />}><Settings /></Suspense>} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>

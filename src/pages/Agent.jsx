@@ -21,6 +21,7 @@ import { localDateString } from '../utils/sessions';
 import { Link } from 'react-router-dom';
 import { ThinkingOrb } from 'thinking-orbs';
 import CopyButton from '../components/CopyButton';
+import { AgentSkeleton } from '../components/Skeleton';
 import AgentChatList from '../components/AgentChatList';
 import AgentLiveStatus from '../components/AgentLiveStatus';
 import {
@@ -852,7 +853,7 @@ function AgentChat({ user }) {
   }
 
   if (!status.checked) {
-    return <Container fluid className="py-4 sf-agent-page"><Spinner animation="border" size="sm" /> Loading…</Container>;
+    return <AgentSkeleton />;
   }
   if (!status.enabled) {
     return (
