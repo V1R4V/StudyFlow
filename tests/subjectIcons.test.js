@@ -18,3 +18,12 @@ test('a chosen icon wins, otherwise the name picks a mark, otherwise the letter'
   assert.deepEqual(resolveSubjectIcon({ name: 'Pottery' }), { kind: 'letter', key: 'P' });
   assert.deepEqual(resolveSubjectIcon({ name: 'Pottery', icon: 'glyph:fake' }), { kind: 'letter', key: 'P' });
 });
+
+test('every desk mark has a light and a dark image', async () => {
+  const { existsSync } = await import('node:fs');
+  const { DESK_MARKS } = await import('../src/utils/subjectIcons.js');
+  const missing = DESK_MARKS.flatMap(([key]) => ['light', 'dark'].map((mode) => `public/desk/mark-${key}-${mode}.webp`))
+    .filter((file) => !existsSync(new URL(`../${file}`, import.meta.url)));
+  assert.deepEqual(missing, []);
+  assert.equal(new Set(DESK_MARKS.map(([key]) => key)).size, DESK_MARKS.length);
+});

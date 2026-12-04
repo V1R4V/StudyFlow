@@ -2,7 +2,13 @@ import { useState, useRef } from 'react';
 import { Card, Form, Button, Alert } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import SubjectIconTile from './SubjectIconTile';
-import { DESK_MARKS, GLYPH_GROUPS, isSubjectIcon, resolveSubjectIcon } from '../utils/subjectIcons';
+import { GLYPH_GROUPS, MARK_GROUPS, isSubjectIcon, resolveSubjectIcon } from '../utils/subjectIcons';
+
+// Picker layout: rendered desk objects first (Auto leads), then the engraved glyphs, each grouped by field.
+const ICON_SECTIONS = [
+  ['Desk objects', MARK_GROUPS.map(([group, marks], i) => [group, [...(i === 0 ? [['auto', 'Auto']] : []), ...marks.map(([key, label]) => [`mark:${key}`, label])]])],
+  ['Engraved icons', GLYPH_GROUPS.map(([group, glyphs]) => [group, glyphs.map(([key, label]) => [`glyph:${key}`, label])])],
+];
 
 const RAINBOW_GRADIENT =
   'conic-gradient(from 0deg, #ef4444, #f59e0b, #eab308, #84cc16, #10b981, #06b6d4, #3b82f6, #8b5cf6, #d946ef, #ec4899, #ef4444)';
@@ -185,31 +191,34 @@ export default function SubjectForm(props) {
             <fieldset className="sf-subject-form-icons">
               <Form.Label as="legend" className="form-label">Icon</Form.Label>
               <div className="sf-icon-picker" role="radiogroup" aria-label="Subject icon">
-                {[
-                  ['Desk objects', [['auto', 'Auto'], ...DESK_MARKS.map(([key, label]) => [`mark:${key}`, label])]],
-                  ...GLYPH_GROUPS.map(([group, glyphs]) => [group, glyphs.map(([key, label]) => [`glyph:${key}`, label])]),
-                ].map(([group, options]) => (
-                  // key: group names are fixed and unique, so they identify each section between renders.
-                  <div key={group} className="sf-icon-picker-group">
-                    <span className="sf-icon-picker-label">{group}</span>
-                    <div className="sf-icon-picker-grid">
-                      {options.map(([value, label]) => (
-                        // key: the icon value ('mark:flask', 'glyph:dna') is unique and never changes.
-                        <button
-                          key={value}
-                          type="button"
-                          role="radio"
-                          aria-checked={icon === value}
-                          aria-label={value === 'auto' ? 'Auto: pick from the name' : label}
-                          title={value === 'auto' ? 'Picked from the subject name' : label}
-                          className="sf-icon-option"
-                          onClick={() => setIcon(value)}
-                        >
-                          <SubjectIconTile icon={resolveSubjectIcon({ name, icon: value })} color={color} size={44} />
-                          <span>{label}</span>
-                        </button>
-                      ))}
-                    </div>
+                {ICON_SECTIONS.map(([section, groups]) => (
+                  // key: the two section titles are fixed and unique.
+                  <div key={section} className="sf-icon-picker-section">
+                    <span className="sf-icon-picker-title">{section}</span>
+                    {groups.map(([group, options]) => (
+                      // key: group names are unique within a section (both sections have a Computing group, so the key lives here, not across sections).
+                      <div key={group} className="sf-icon-picker-group">
+                        <span className="sf-icon-picker-label">{group}</span>
+                        <div className="sf-icon-picker-grid">
+                          {options.map(([value, label]) => (
+                            // key: the icon value ('mark:flask', 'glyph:dna') is unique and never changes.
+                            <button
+                              key={value}
+                              type="button"
+                              role="radio"
+                              aria-checked={icon === value}
+                              aria-label={value === 'auto' ? 'Auto: pick from the name' : label}
+                              title={value === 'auto' ? 'Picked from the subject name' : label}
+                              className="sf-icon-option"
+                              onClick={() => setIcon(value)}
+                            >
+                              <SubjectIconTile icon={resolveSubjectIcon({ name, icon: value })} color={color} size={44} />
+                              <span>{label}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>

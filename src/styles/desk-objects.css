@@ -924,6 +924,9 @@ html[data-theme="dark"] .sf-subject-mark svg { filter: drop-shadow(0 -1px 0 rgba
 /* Subject icon picker */
 .sf-icon-picker { display: grid; gap: 14px; overflow-y: auto; padding: 4px 6px 8px 2px; }
 .sf-icon-picker-group { display: grid; gap: 8px; }
+.sf-icon-picker-section { display: grid; gap: 14px; }
+.sf-icon-picker-section + .sf-icon-picker-section { margin-top: 4px; padding-top: 16px; border-top: 1px solid var(--desk-line); }
+.sf-icon-picker-title { font: 600 .875rem/1.2 var(--desk-font); color: var(--desk-ink); }
 .sf-icon-picker-label { font: 500 .8125rem/1.2 var(--desk-font); color: var(--desk-muted); }
 .sf-icon-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 10px; }
 .sf-icon-option {

@@ -2,11 +2,20 @@ import { subjectMark } from './subjectMark.js';
 
 // Icons a subject can wear. 'auto' picks a desk mark from the name; 'mark:*' are the rendered
 // porcelain objects in public/desk; 'glyph:*' are Phosphor icons engraved into a porcelain tile.
-export const DESK_MARKS = [
-  ['ruler-chart', 'Ruler chart'], ['database', 'Database'], ['code-keycap', 'Code keycap'], ['book', 'Book'],
-  ['briefcase', 'Briefcase'], ['flask', 'Flask'], ['calendar', 'Calendar'], ['mic', 'Microphone'],
-  ['pencil', 'Pencil'], ['globe', 'Globe'], ['compass', 'Compass'], ['bulb', 'Light bulb'],
+export const MARK_GROUPS = [
+  ['Study and work', [['flashcards', 'Flash cards'], ['clipboard', 'Clipboard'], ['calendar', 'Calendar'], ['hourglass', 'Hourglass'],
+    ['stopwatch', 'Stopwatch'], ['magnifier', 'Magnifier'], ['bulb', 'Light bulb'], ['headphones', 'Headphones'],
+    ['mic', 'Microphone'], ['briefcase', 'Briefcase']]],
+  ['Computing', [['code-keycap', 'Code keycap'], ['terminal', 'Terminal'], ['database', 'Database'], ['server', 'Server'],
+    ['chip', 'Chip'], ['robot', 'Robot'], ['bug', 'Bug'], ['duck', 'Rubber duck'], ['lock', 'Lock'], ['router', 'Router'],
+    ['usb', 'USB stick'], ['floppy', 'Floppy disk'], ['mouse', 'Mouse'], ['gears', 'Gears']]],
+  ['Maths and science', [['ruler-chart', 'Ruler chart'], ['calculator', 'Calculator'], ['compass', 'Compass'],
+    ['flask', 'Flask'], ['microscope', 'Microscope'], ['molecule', 'Molecule']]],
+  ['Humanities and arts', [['book', 'Book'], ['pencil', 'Pencil'], ['globe', 'Globe'], ['scales', 'Scales'],
+    ['column', 'Column'], ['palette', 'Palette']]],
 ];
+
+export const DESK_MARKS = MARK_GROUPS.flatMap(([, marks]) => marks);
 
 // Grouped by field of study so the picker reads like a course catalogue.
 export const GLYPH_GROUPS = [
