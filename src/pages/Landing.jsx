@@ -166,7 +166,7 @@ export default function Landing() {
       <header className={`sf-lnav${scrolled ? ' sf-lnav-scrolled' : ''}`}>
         <Container className="sf-lnav-inner">
           <Link to="/" className="sf-lnav-brand" aria-label="StudyFlow home">
-            <BrandMark size={38} />
+            <BrandMark size={38} tone="light" />
             <span className="sf-lnav-brand-name">StudyFlow</span>
           </Link>
 
@@ -449,7 +449,7 @@ export default function Landing() {
           <Row className="g-4">
             <Col md={4}>
               <Link to="/" className="sf-lnav-brand" aria-label="StudyFlow home">
-                <BrandMark size={38} />
+                <BrandMark size={38} tone="light" />
                 <span className="sf-lnav-brand-name">StudyFlow</span>
               </Link>
               <p className="sf-lfooter-tag">Your personal deep work engine.</p>

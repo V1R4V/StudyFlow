@@ -3,14 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Container, Card, Form, Button, Alert, Tab, Tabs } from 'react-bootstrap';
 import { useAuthContext } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import BrandMark from '../components/BrandMark';
 import { pendingInviteCode } from '../invites/pending';
 import { validatePassword } from '../utils/validations';
-
-const IconBrand = () => (
-  <svg width="30" height="30" viewBox="0 0 24 24" fill="white" aria-hidden="true">
-    <path d="M12 1.5l2.6 8.4L23 12l-8.4 2.1L12 23l-2.1-8.9L1 12l8.9-2.1L12 1.5z" />
-  </svg>
-);
 
 const IconSun = () => (
   <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -114,9 +109,7 @@ export default function Login() {
         <div style={{ width: '100%', maxWidth: 420 }}>
           {/* Brand header */}
           <div className="text-center mb-4">
-            <div className="sf-login-brand-icon mx-auto mb-3" aria-hidden="true">
-              <IconBrand />
-            </div>
+            <BrandMark size={56} className="d-block mx-auto mb-3" />
             <h1 className="h3 fw-bold mb-1">StudyFlow</h1>
             <p className="text-muted mb-0">Your personal deep work engine</p>
           </div>
