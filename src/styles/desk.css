@@ -475,6 +475,19 @@ html[data-theme="dark"] .sf-app .sf-sidebar {
 .sf-app .sf-sidebar-footer > .sf-navlink {
   margin-bottom: 0 !important;
 }
+.sf-app .sf-sidebar-footer > .sf-settings-link {
+  min-height: 44px;
+  padding-inline: 14px;
+  color: var(--desk-ink);
+  background: var(--desk-key-face);
+  box-shadow: var(--desk-key-shadow);
+}
+.sf-app .sf-sidebar-footer > .sf-settings-link.sf-navlink-active {
+  color: #252525;
+  background: var(--desk-orange-face);
+  box-shadow: var(--desk-orange-shadow);
+}
+.sf-app .sf-settings-link:focus-visible { outline: 2px solid var(--desk-orange); outline-offset: 3px; }
 
 .sf-app .sf-user-section {
   padding: 8px;

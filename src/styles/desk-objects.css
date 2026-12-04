@@ -366,6 +366,17 @@ html[data-theme="dark"] .desk-gauge-channel { stroke: #141312; }
 
 .desk-clock-svg { width: 100%; height: 100%; display: block; overflow: visible; }
 
+/* The same clock under the night-desk lamp; the public landing stays light. */
+html[data-theme="dark"] .sf-app .desk-clock {
+  --clock-side-a: #110e0c; --clock-side-b: #3b2d26;
+  --clock-top: #695044; --clock-mid: #46372f; --clock-bottom: #2c2521;
+  --clock-rim: #aa8571; --clock-cut: rgba(245, 218, 197, .58);
+  --clock-lip: rgba(255, 229, 208, .2); --clock-numeral: rgba(255, 226, 202, .78);
+  --clock-groove-top: #211914; --clock-groove-bottom: #634636; --clock-step: #80604d;
+  --clock-paper-top: #57463b; --clock-paper-mid: #352b25; --clock-paper-bottom: #211c19;
+  --clock-pip: #f7e7da;
+}
+
 .desk-clock-shadow-far { fill: var(--desk-clock-shadow-far); }
 .desk-clock-shadow-near { fill: var(--desk-clock-shadow-near); }
 
@@ -427,6 +438,11 @@ html[data-theme="dark"] .desk-gauge-channel { stroke: #141312; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+html[data-theme="dark"] .sf-app .desk-clock-face { color: #fff2e8; }
+html[data-theme="dark"] .sf-app .desk-clock-time { color: #fff2e8; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+html[data-theme="dark"] .sf-app .desk-clock-mode,
+html[data-theme="dark"] .sf-app .desk-clock-sub { color: #e6cabb; }
 
 @container (max-width: 340px) {
   .desk-clock-time { font-size: 2.25rem; }

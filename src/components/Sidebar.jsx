@@ -6,6 +6,7 @@ import { useReminders } from '../context/RemindersContext';
 import { badgeCount } from '../utils/reminders';
 import { useAgentStatus } from '../hooks/useAgentStatus';
 import BrandMark from './BrandMark';
+import { GearIcon } from '@phosphor-icons/react';
 
 const IconDashboard = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -228,7 +229,10 @@ export default function Sidebar() {
       </nav>
 
       <div className="sf-sidebar-footer">
-        <NavLink to="/app/settings" className="sf-navlink mb-2">Settings</NavLink>
+        <NavLink to="/app/settings" className={({ isActive }) => `sf-navlink sf-settings-link${isActive ? ' sf-navlink-active' : ''}`}>
+          <span className="sf-navlink-icon" aria-hidden="true"><GearIcon size={20} /></span>
+          <span>Settings</span>
+        </NavLink>
         {user ? (
           <div className="sf-user-section">
             <div className="sf-user-avatar" aria-hidden="true">

@@ -10,13 +10,13 @@ const CIRC = 2 * Math.PI * R_CHANNEL;
 
 const TONES = {
   orange: {
-    sideA: '#A9795E', sideB: '#D5AD95',
-    faceTop: '#FFF8EF', faceMid: '#F3DDCC', faceBottom: '#D7B7A1',
-    rim: '#FFFCF5',
-    cut: 'rgba(98, 58, 40, 0.52)', lip: 'rgba(255, 250, 242, 0.85)', lit: '#E8540C',
-    numeral: 'rgba(87, 50, 36, 0.7)',
-    grooveTop: '#B78B73', grooveBottom: '#FCE8D8',
-    fill: '#FF6A16', step: '#CFA78E',
+    sideA: 'var(--clock-side-a, #A9795E)', sideB: 'var(--clock-side-b, #D5AD95)',
+    faceTop: 'var(--clock-top, #FFF8EF)', faceMid: 'var(--clock-mid, #F3DDCC)', faceBottom: 'var(--clock-bottom, #D7B7A1)',
+    rim: 'var(--clock-rim, #FFFCF5)',
+    cut: 'var(--clock-cut, rgba(98, 58, 40, 0.52))', lip: 'var(--clock-lip, rgba(255, 250, 242, 0.85))', lit: '#E8540C',
+    numeral: 'var(--clock-numeral, rgba(87, 50, 36, 0.7))',
+    grooveTop: 'var(--clock-groove-top, #B78B73)', grooveBottom: 'var(--clock-groove-bottom, #FCE8D8)',
+    fill: '#FF6A16', step: 'var(--clock-step, #CFA78E)',
   },
   graphite: {
     sideA: '#141312', sideB: '#3A3633',
@@ -93,9 +93,9 @@ export default function DeskClock({ progress = 0, seconds = 0, tone = 'orange', 
             <stop offset="1" stopColor={t.rim} />
           </linearGradient>
           <radialGradient id={`${id}-paper`} cx="0.42" cy="0.34" r="0.75">
-            <stop offset="0" stopColor="#FFFFFF" />
-            <stop offset="0.7" stopColor="#FFF5E9" />
-            <stop offset="1" stopColor="#EBD8C8" />
+            <stop offset="0" stopColor="var(--clock-paper-top, #FFFFFF)" />
+            <stop offset="0.7" stopColor="var(--clock-paper-mid, #FFF5E9)" />
+            <stop offset="1" stopColor="var(--clock-paper-bottom, #EBD8C8)" />
           </radialGradient>
           <radialGradient id={`${id}-knob`} cx="0.38" cy="0.3" r="0.8">
             <stop offset="0" stopColor="#FFFFFF" />
@@ -182,7 +182,7 @@ export default function DeskClock({ progress = 0, seconds = 0, tone = 'orange', 
         <g clipPath={`url(#${id}-faceclip)`}>
           <circle cx={C} cy={C - 6} r="108" fill="none" stroke="#4A3420" strokeOpacity="0.07" strokeWidth="10" />
           {PIPS.map(pip => (
-            <circle key={pip.i} cx={pip.x} cy={pip.y} r={pip.i % 3 === 0 ? 1.9 : 1.2} fill="#252525" fillOpacity={pip.i % 3 === 0 ? 0.42 : 0.24} />
+            <circle key={pip.i} cx={pip.x} cy={pip.y} r={pip.i % 3 === 0 ? 1.9 : 1.2} fill="var(--clock-pip, #252525)" fillOpacity={pip.i % 3 === 0 ? 0.42 : 0.24} />
           ))}
           <g className="desk-clock-second" style={{ transform: `rotate(${secondDeg}deg)` }}>
             <circle cx={C} cy={C - 92} r="3.2" fill="#F97316" />
