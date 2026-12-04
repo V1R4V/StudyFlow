@@ -1,5 +1,6 @@
-import { Card, Button, Form, Row, Col, ToggleButton, ToggleButtonGroup } from 'react-bootstrap';
+import { Card, Button, Form, ToggleButton, ToggleButtonGroup } from 'react-bootstrap';
 import Icon from './Icon';
+import DeskClock from './DeskClock';
 import { useTimer, formatClock } from '../context/TimerContext';
 
 const MODES = [
@@ -15,6 +16,10 @@ export default function StudyTimer(props) {
   const isCountdown = t.targetSeconds > 0;
   const displaySeconds = isCountdown ? t.targetSeconds - t.secondsElapsed : t.secondsElapsed;
   const isPaused = !t.isRunning && t.secondsElapsed > 0;
+  // Countdowns fill the channel to their end; the stopwatch fills it over one hour.
+  const progress = isCountdown
+    ? Math.min(1, t.secondsElapsed / t.targetSeconds)
+    : (t.secondsElapsed % 3600) / 3600;
 
   let subtitle = 'Ready to dive into deep work?';
   if (isBreak) {
@@ -42,13 +47,30 @@ export default function StudyTimer(props) {
     return n;
   }
 
-  return (
-    <Card className="h-100 text-center sf-card-panel sf-card-timer">
-      <Card.Body className="sf-panel-body text-center">
-        <h2 className="h4 mb-1">Smart Timer</h2>
-        <p style={{ color: 'var(--muted-strong)' }} className="mb-3">{subtitle}</p>
+  const subjectName = props.subjects?.find(s => s.id === t.subjectId)?.name;
+  const primaryLabel = t.isRunning
+    ? 'Pause'
+    : isBreak
+    ? (isPaused ? 'Resume break' : 'Start break')
+    : (isPaused ? 'Resume session' : 'Start session');
+  const durationFields = [
+    { key: 'h', id: 'timer-dur-h', label: 'Hours', unit: 'hr', max: 23, value: durH, set: v => setDur(clamp(v, 23), durM, durS) },
+    { key: 'm', id: 'timer-dur-m', label: 'Minutes', unit: 'min', max: 59, value: durM, set: v => setDur(durH, clamp(v, 59), durS) },
+    { key: 's', id: 'timer-dur-s', label: 'Seconds', unit: 'sec', max: 59, value: durS, set: v => setDur(durH, durM, clamp(v, 59)) },
+  ];
 
-        <div role="group" aria-label="Timer mode" className="mb-3">
+  return (
+    <Card className={`h-100 sf-card-timer desk-timer${isBreak ? ' is-break' : ''}`}>
+      <Card.Body className="sf-panel-body desk-timer-body">
+        <div className="desk-timer-head">
+          <div>
+            <h2 className="desk-timer-title">Focus clock</h2>
+            <p className="desk-label mb-0">{subtitle}</p>
+          </div>
+          <span className={`desk-led${t.isRunning ? ' is-on' : isPaused ? ' is-paused' : ''}`} aria-hidden="true" />
+        </div>
+
+        <div role="group" aria-label="Timer mode" className="desk-timer-modes">
           <ToggleButtonGroup
             type="radio"
             name="timer-mode"
@@ -68,89 +90,56 @@ export default function StudyTimer(props) {
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
-          <div className="small mt-1" style={{ color: 'var(--muted-strong)' }}>
-            {activeMode?.sub}
-          </div>
+          <div className="desk-timer-modesub">{activeMode?.sub}</div>
         </div>
 
-        <div className={`sf-timer-display${isBreak ? ' sf-break-display' : ''}`}>
-          {formatClock(displaySeconds, { showHours: showDurationInputs })}
-        </div>
-
-        <div className={`sf-pill mb-3 mt-2${isBreak ? ' sf-pill-break' : ''}`} aria-hidden="true">
-          {t.mode === 'pomodoro' && 'POMODORO MODE'}
-          {t.mode === 'custom' && 'CUSTOM TIMER'}
-          {t.mode === 'stopwatch' && 'STOPWATCH MODE'}
-          {isBreak && 'BREAK MODE'}
-        </div>
+        <DeskClock progress={progress} seconds={t.secondsElapsed} tone={isBreak ? 'graphite' : 'orange'} running={t.isRunning}>
+          <span className="desk-clock-mode desk-mono">
+            {t.mode === 'pomodoro' && 'pomodoro'}
+            {t.mode === 'custom' && 'custom'}
+            {t.mode === 'stopwatch' && 'stopwatch'}
+            {isBreak && 'break'}
+          </span>
+          <span className="desk-clock-time">
+            {formatClock(displaySeconds, { showHours: showDurationInputs })}
+          </span>
+          <span className="desk-clock-sub">
+            {isBreak ? (isCountdown ? 'remaining' : 'on break') : (subjectName || (isCountdown ? 'remaining' : 'elapsed'))}
+          </span>
+        </DeskClock>
 
         {showDurationInputs && (
-          <fieldset className="mb-3 text-start">
-            <Form.Label as="legend" className="form-label small mb-1" style={{ color: 'var(--muted-strong)' }}>
-              {isBreak ? 'Break duration' : 'Custom duration'}
-            </Form.Label>
-            <Row className="g-2">
-              <Col>
-                <Form.Group controlId="timer-dur-h">
-                  <Form.Label className="visually-hidden">Hours</Form.Label>
+          <fieldset className="desk-dials">
+            <legend className="desk-label">{isBreak ? 'Break duration' : 'Custom duration'}</legend>
+            <div className="desk-dials-row">
+              {durationFields.map(f => (
+                <Form.Group key={f.key} controlId={f.id} className="desk-dial-field">
+                  <Form.Label className="visually-hidden">{f.label}</Form.Label>
                   <Form.Control
                     type="number"
                     min={0}
-                    max={23}
+                    max={f.max}
                     step={1}
-                    value={durH}
-                    onChange={e => setDur(clamp(e.target.value, 23), durM, durS)}
+                    value={f.value}
+                    onChange={e => f.set(e.target.value)}
                     disabled={customDisabled}
-                    aria-label="Hours"
+                    aria-label={f.label}
+                    className="desk-num"
                   />
-                  <div className="text-center small" style={{ color: 'var(--muted-strong)' }}>HR</div>
+                  <span className="desk-dial-unit desk-mono" aria-hidden="true">{f.unit}</span>
                 </Form.Group>
-              </Col>
-              <Col>
-                <Form.Group controlId="timer-dur-m">
-                  <Form.Label className="visually-hidden">Minutes</Form.Label>
-                  <Form.Control
-                    type="number"
-                    min={0}
-                    max={59}
-                    step={1}
-                    value={durM}
-                    onChange={e => setDur(durH, clamp(e.target.value, 59), durS)}
-                    disabled={customDisabled}
-                    aria-label="Minutes"
-                  />
-                  <div className="text-center small" style={{ color: 'var(--muted-strong)' }}>MIN</div>
-                </Form.Group>
-              </Col>
-              <Col>
-                <Form.Group controlId="timer-dur-s">
-                  <Form.Label className="visually-hidden">Seconds</Form.Label>
-                  <Form.Control
-                    type="number"
-                    min={0}
-                    max={59}
-                    step={1}
-                    value={durS}
-                    onChange={e => setDur(durH, durM, clamp(e.target.value, 59))}
-                    disabled={customDisabled}
-                    aria-label="Seconds"
-                  />
-                  <div className="text-center small" style={{ color: 'var(--muted-strong)' }}>SEC</div>
-                </Form.Group>
-              </Col>
-            </Row>
+              ))}
+            </div>
           </fieldset>
         )}
 
         {isBreak ? (
-          <div className="small mb-3" style={{ color: 'var(--muted-strong)' }}>
+          <p className="desk-label desk-timer-note">
             Breaks are tracked separately and never count toward your study hours.
-          </div>
+          </p>
         ) : (
-          <Form.Group controlId="timer-subject" className="mb-3 text-start">
-            <Form.Label className="small mb-1" style={{ color: 'var(--muted-strong)' }}>
-              Subject
-            </Form.Label>
+          <Form.Group controlId="timer-subject" className="desk-timer-subject">
+            <Form.Label className="desk-label mb-1">Subject</Form.Label>
             <Form.Select
               value={t.subjectId}
               onChange={e => t.setSubjectId(e.target.value)}
@@ -172,45 +161,48 @@ export default function StudyTimer(props) {
           </div>
         )}
 
-        <div className="d-grid gap-2 mt-auto">
-          {!t.isRunning ? (
-            <Button variant={isBreak ? 'success' : 'primary'} size="lg" onClick={t.start}>
-              <Icon name="play" className="me-2" />
-              {isBreak
-                ? (isPaused ? 'Resume Break' : 'Start Break')
-                : (isPaused ? 'Resume Session' : 'Start Session')}
-            </Button>
-          ) : (
-            <Button variant="warning" size="lg" onClick={t.pause}>
-              <Icon name="pause" className="me-2" />Pause
-            </Button>
-          )}
+        <div className="desk-transport-row">
+          <div className="desk-transport-slot">
+            <button type="button" className="desk-transport" onClick={t.reset} aria-label="Reset">
+              <Icon name="reset" size={20} weight="bold" />
+            </button>
+            <span className="desk-transport-cap" aria-hidden="true">Reset</span>
+          </div>
 
-          {!isBreak && (t.isRunning || isPaused) && (
-            /* Single-tap distraction logger, increments a counter that's
-               saved with the session and shows up in stats. */
-            <Button
-              variant="outline-warning"
-              size="sm"
-              onClick={t.logDistraction}
-              aria-label="Log a distraction"
+          <div className="desk-transport-slot">
+            <button
+              type="button"
+              className={`desk-transport desk-transport--main${t.isRunning ? ' is-down' : ''}`}
+              onClick={t.isRunning ? t.pause : t.start}
+              aria-label={primaryLabel}
             >
-              Got distracted
-              {t.distractions > 0 && (
-                <span className="ms-2 badge bg-warning text-dark">{t.distractions}</span>
-              )}
-            </Button>
-          )}
+              <Icon name={t.isRunning ? 'pause' : 'play'} size={30} weight="fill" />
+            </button>
+            <span className="desk-transport-cap desk-transport-cap--main" aria-hidden="true">{primaryLabel}</span>
+          </div>
 
-          <div className="d-flex gap-2 justify-content-center">
-            <Button variant="outline-secondary" size="sm" onClick={t.reset}>
-              Reset
-            </Button>
-            <Button variant="outline-success" size="sm" onClick={t.endSession}>
-              {isBreak ? 'End Break' : 'End Session'}
-            </Button>
+          <div className="desk-transport-slot">
+            <button type="button" className="desk-transport" onClick={t.endSession} aria-label={isBreak ? 'End break' : 'End session'}>
+              <Icon name="stop" size={20} weight="fill" />
+            </button>
+            <span className="desk-transport-cap" aria-hidden="true">{isBreak ? 'End break' : 'End'}</span>
           </div>
         </div>
+
+        {!isBreak && (t.isRunning || isPaused) && (
+          /* Single-tap distraction logger, increments a counter that's
+             saved with the session and shows up in stats. */
+          <Button
+            variant="outline-warning"
+            size="sm"
+            className="desk-distraction"
+            onClick={t.logDistraction}
+            aria-label="Log a distraction"
+          >
+            Got distracted
+            <span className="desk-counter desk-mono" aria-hidden={t.distractions === 0}>{t.distractions}</span>
+          </Button>
+        )}
 
         <div className="visually-hidden" role="status" aria-live="polite">
           {t.liveMessage}

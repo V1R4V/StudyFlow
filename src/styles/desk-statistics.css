@@ -1,0 +1,16 @@
+/* Statistics: numerical instruments set into warm paper. */
+.sf-page:has(.sf-card-kpi) .sf-card-kpi,
+.sf-page:has(.sf-card-kpi) .sf-card-panel { border: 1px solid var(--desk-line); border-radius: 1.05rem; background: var(--desk-paper); box-shadow: var(--desk-sheet-shadow); }
+.sf-page:has(.sf-card-kpi) .sf-card-kpi .card-body { position: relative; min-height: 9.5rem; padding: 1.15rem 1.2rem; }
+.sf-page:has(.sf-card-kpi) .sf-stats-value { color: var(--desk-ink); font-family: var(--desk-mono); font-size: clamp(1.7rem, 2.3vw, 2.35rem); font-weight: 600; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.sf-page:has(.sf-card-kpi) .sf-section-label { color: var(--desk-muted); font-weight: 650; }
+.sf-page:has(.sf-card-kpi) .sf-card-panel .card-header { background: transparent; border-bottom: 1px solid var(--desk-line); }
+.sf-page:has(.sf-card-kpi) .sf-chart-wrap,
+.sf-page:has(.sf-card-kpi) .sf-activity-scroll { border-radius: .85rem; background: var(--desk-well-bg); box-shadow: var(--desk-recess); }
+.sf-page:has(.sf-card-kpi) .sf-weekday-track,
+.sf-page:has(.sf-card-kpi) .progress { background: var(--desk-well-bg); box-shadow: var(--desk-recess); border-radius: 999px; }
+.sf-page:has(.sf-card-kpi) .sf-weekday-fill,
+.sf-page:has(.sf-card-kpi) .progress-bar { border-radius: inherit; box-shadow: inset 0 1px 1px rgba(255,255,255,.45); }
+.sf-page:has(.sf-card-kpi) .sf-donut-empty { background: var(--desk-key-face); box-shadow: var(--desk-key-shadow); }
+.sf-page:has(.sf-card-kpi) .sf-chart-tooltip { border: 1px solid var(--desk-line); border-radius: .7rem; background: var(--desk-paper); box-shadow: var(--desk-sheet-shadow-lift); color: var(--desk-ink); }
+@media (max-width: 575.98px) { .sf-page:has(.sf-card-kpi) .sf-card-kpi .card-body { min-height: 8rem; padding: 1rem; } }

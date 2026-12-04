@@ -1,0 +1,659 @@
+/* ==========================================================================
+   Desk objects: keys, the focus clock, transport, gauges, LEDs, week strip
+   ========================================================================== */
+
+:root {
+  --desk-gauge-hi: #FFFFFF;
+  --desk-gauge-lo: #ECE7E1;
+  --desk-clock-shadow-far: rgba(74, 52, 30, 0.34);
+  --desk-clock-shadow-near: rgba(74, 52, 30, 0.42);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+html[data-theme="dark"] {
+  --desk-gauge-hi: #3A3633;
+  --desk-gauge-lo: #23211F;
+  --desk-clock-shadow-far: rgba(0, 0, 0, 0.7);
+  --desk-clock-shadow-near: rgba(0, 0, 0, 0.85);
+}
+
+/* --------------------------------------------------------------------------
+   A loose key
+   -------------------------------------------------------------------------- */
+
+.desk-key {
+  appearance: none;
+  border: 0;
+  border-radius: 12px;
+  background: var(--desk-key-face);
+  color: var(--desk-ink);
+  box-shadow: var(--desk-key-shadow);
+  font: inherit;
+  cursor: pointer;
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 140ms ease, color 140ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.desk-key:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: var(--desk-key-shadow-down);
+}
+
+.desk-key:disabled {
+  cursor: default;
+  opacity: 0.45;
+  box-shadow: var(--desk-key-shadow-down);
+}
+
+.desk-key--icon {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Dashboard header: title on the left, date keys on the right
+   -------------------------------------------------------------------------- */
+
+.sf-app .desk-dash-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 20px 32px;
+  margin-bottom: 28px !important;
+}
+
+.desk-dash-title h1 { margin-bottom: 10px !important; }
+
+.desk-dash-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.desk-dash-date {
+  font-size: 0.9375rem;
+  color: var(--desk-muted);
+}
+
+.desk-dash-meta p { font-size: 0.9375rem !important; }
+.desk-dash-meta .sf-icon { color: var(--desk-orange-deep); }
+
+.desk-dash-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.desk-dash-jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.desk-date-input { width: 148px !important; }
+
+.desk-weekstrip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 18px;
+  background: var(--desk-well-bg);
+  box-shadow: var(--desk-recess);
+}
+
+.desk-weekstrip-keys {
+  display: grid;
+  grid-template-columns: repeat(7, 48px);
+  gap: 6px;
+}
+
+.desk-datekey {
+  height: 60px;
+  padding: 6px 0 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 12px;
+}
+
+.desk-datekey-day {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--desk-muted);
+}
+
+.desk-datekey-num {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.desk-datekey-led {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--desk-line-strong);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.15);
+}
+
+.desk-datekey-led.is-on {
+  background: var(--desk-orange);
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.16);
+}
+
+.desk-datekey.is-today .desk-datekey-day { color: var(--desk-orange-deep); font-weight: 600; }
+
+.desk-datekey.is-selected {
+  background: var(--desk-orange-face);
+  color: #252525;
+  box-shadow: var(--desk-orange-shadow-down);
+  transform: translateY(2px);
+}
+
+.desk-datekey.is-selected .desk-datekey-day { color: rgba(37, 37, 37, 0.72); }
+.desk-datekey.is-selected .desk-datekey-led.is-on { background: #252525; box-shadow: none; }
+.desk-datekey.is-selected .desk-datekey-led { background: rgba(37, 37, 37, 0.2); }
+
+@media (max-width: 575px) {
+  .desk-weekstrip { width: 100%; justify-content: space-between; }
+  .desk-weekstrip-keys { grid-template-columns: repeat(7, minmax(0, 1fr)); flex: 1; gap: 4px; }
+  .desk-weekstrip .desk-key--icon { width: 28px; }
+  .desk-datekey { height: 54px; }
+  .desk-dash-jump { width: 100%; }
+  .desk-date-input { flex: 1; width: auto !important; }
+}
+
+/* --------------------------------------------------------------------------
+   Instrument cards
+   -------------------------------------------------------------------------- */
+
+.desk-instruments .sf-card-kpi .card-body {
+  padding: 18px 20px 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.desk-instruments .sf-card-kpi .text-muted.small {
+  font-size: 0.875rem !important;
+  font-weight: 500 !important;
+  color: var(--desk-muted) !important;
+}
+
+.desk-instruments .sf-stats-value { font-size: 2.5rem; }
+
+.desk-instruments .sf-stats-icon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sf-app .desk-sheet-orange .sf-stats-icon {
+  background: rgba(120, 45, 0, 0.14) !important;
+  box-shadow: inset 0 2px 3px rgba(120, 45, 0, 0.25), inset 0 -1px 0 rgba(255, 236, 214, 0.45) !important;
+  color: #252525 !important;
+}
+
+.sf-app .desk-sheet-orange .sf-stats-value,
+.sf-app .desk-sheet-orange .card-body > div { color: #252525 !important; }
+.sf-app .desk-sheet-orange .text-muted { color: rgba(37, 37, 37, 0.74) !important; }
+.sf-app .desk-sheet-orange .card-body > div[style] { color: rgba(37, 37, 37, 0.78) !important; }
+
+.desk-kpi-instrument {
+  margin: -8px -6px -24px 0;
+  flex-shrink: 0;
+}
+
+.sf-card-kpi.has-instrument .sf-stats-value { margin-top: 0; }
+
+.desk-gauge { display: block; overflow: visible; }
+.desk-gauge-puck { filter: drop-shadow(0 3px 5px rgba(var(--desk-shadow-rgb), 0.18)); }
+.desk-gauge-tick { stroke: var(--desk-engrave); }
+.desk-gauge-tick.is-lit { stroke: var(--desk-ink); }
+.desk-gauge-channel { stroke: var(--desk-canvas-deep); }
+html[data-theme="dark"] .desk-gauge-channel { stroke: #141312; }
+.desk-gauge-pointer, .desk-gauge-arc { transition: transform 600ms var(--ease-out), stroke-dasharray 600ms var(--ease-out); }
+
+/* Schedule progress: a channel with an orange fill and a knob at its end. */
+.desk-instruments .sf-kpi-progress {
+  overflow: visible;
+  height: 10px;
+  margin-top: auto;
+  position: relative;
+  top: 12px;
+}
+
+.desk-instruments .sf-card-kpi .card-body > .sf-kpi-progress { margin-top: 18px; top: 0; }
+
+.desk-instruments .sf-kpi-progress-fill {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-width: 10px;
+}
+
+.desk-instruments .sf-kpi-progress-fill::after {
+  content: '';
+  position: absolute;
+  right: -9px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 32%, #fff 0 45%, #F1EDE8 70%, #DCD4CB 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 2px 4px rgba(var(--desk-shadow-rgb), 0.35);
+}
+
+/* Streak: a row of seven LEDs, one per day. */
+.desk-leds {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  padding: 8px 6px 6px;
+  border-radius: 12px;
+  background: var(--desk-well-bg);
+  box-shadow: var(--desk-recess);
+}
+
+.desk-leds-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.desk-leds-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, var(--desk-gauge-hi), var(--desk-gauge-lo));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.desk-leds-dot.is-on {
+  background: radial-gradient(circle at 40% 35%, #FFD2A8 0 18%, #FF9C42 45%, #F97316 100%);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14), 0 0 10px rgba(249, 115, 22, 0.45);
+}
+
+.desk-leds-day {
+  font-family: var(--desk-mono);
+  font-size: 0.625rem;
+  color: var(--desk-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Focus clock card
+   -------------------------------------------------------------------------- */
+
+.sf-app .desk-timer {
+  background:
+    radial-gradient(70% 45% at 50% 62%, rgba(var(--desk-shadow-rgb), 0.04), transparent 70%),
+    var(--desk-paper);
+}
+
+.desk-timer-body {
+  gap: 16px;
+  align-items: stretch;
+  text-align: left;
+}
+
+.desk-timer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.desk-timer-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 2px;
+}
+
+/* Status LED: dark when idle, amber when paused, orange glow when running. */
+.desk-led {
+  width: 12px;
+  height: 12px;
+  margin-top: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: radial-gradient(circle at 40% 35%, var(--desk-gauge-hi), var(--desk-gauge-lo));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25), 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.desk-led.is-paused { background: radial-gradient(circle at 40% 35%, #FFE7CF, #FFC48F); }
+
+.desk-led.is-on {
+  background: radial-gradient(circle at 40% 35%, #FFE0C2 0 20%, #FF9C42 50%, #F97316);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.18), 0 0 14px rgba(249, 115, 22, 0.6);
+  animation: desk-led-breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes desk-led-breathe {
+  50% { box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.1), 0 0 6px rgba(249, 115, 22, 0.35); }
+}
+
+.desk-timer-modes .btn-group { display: grid; grid-template-columns: repeat(4, 1fr); }
+.desk-timer-modes .btn { min-width: 0; min-height: 44px; padding: 0.5rem 0.25rem; font-size: .8125rem; white-space: normal; line-height: 1.2; }
+
+.desk-timer-modesub {
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  color: var(--desk-muted);
+  text-align: center;
+}
+
+.desk-clock {
+  position: relative;
+  width: min(100%, 360px);
+  margin: 4px auto 0;
+  aspect-ratio: 400 / 424;
+}
+
+.desk-clock-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+.desk-clock-shadow-far { fill: var(--desk-clock-shadow-far); }
+.desk-clock-shadow-near { fill: var(--desk-clock-shadow-near); }
+
+.desk-clock-numerals text {
+  font-family: var(--desk-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.desk-clock-fill { transition: stroke-dasharray 500ms var(--ease-out); }
+.desk-clock-knob,
+.desk-clock-second {
+  transform-box: view-box;
+  transform-origin: 200px 200px;
+}
+.desk-clock-knob { transition: transform 500ms var(--ease-out); }
+.desk-clock-tick { transition: stroke 300ms ease; }
+
+/* The face readout, laid over the paper dial (centre 200,200 of a 400x424 box). */
+.desk-clock-face {
+  position: absolute;
+  left: 50%;
+  top: calc(200 / 424 * 100%);
+  width: 46%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: #252525;
+  pointer-events: none;
+}
+
+.desk-clock-mode {
+  font-size: clamp(0.625rem, 2.2cqi, 0.75rem);
+  color: #765744;
+  letter-spacing: 0.06em;
+  margin-bottom: 2px;
+}
+
+.desk-clock-time {
+  font-size: clamp(2.25rem, 10vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: #4b2b1e;
+  text-shadow: 0 1px rgba(255, 255, 255, .85);
+}
+
+.desk-clock-sub {
+  margin-top: 6px;
+  max-width: 100%;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #765744;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container (max-width: 340px) {
+  .desk-clock-time { font-size: 2.25rem; }
+}
+
+/* Custom duration: three number wells with engraved units. */
+.desk-dials { margin: 0; }
+.desk-dials legend { font-size: 0.8125rem; margin-bottom: 6px; float: none; width: auto; }
+
+.desk-dials-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.desk-dial-field { position: relative; }
+.desk-dial-field .form-control {
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+  padding-right: 2.25rem;
+  min-height: 48px;
+}
+
+.desk-dial-unit {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.6875rem;
+  color: var(--desk-faint);
+  pointer-events: none;
+}
+
+.desk-timer-note { text-align: center; margin: 0; }
+
+/* Transport: two round keys either side of the big orange one. */
+.desk-transport-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 28px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.desk-transport-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 64px;
+}
+
+.desk-transport {
+  appearance: none;
+  border: 0;
+  width: 56px;
+  height: 56px;
+  margin-top: 14px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 30%, var(--desk-gauge-hi), var(--desk-gauge-lo));
+  color: var(--desk-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(var(--desk-shadow-rgb), 0.1),
+    0 4px 0 var(--desk-skirt),
+    0 10px 16px -6px rgba(var(--desk-shadow-rgb), 0.4);
+  cursor: pointer;
+  transition: transform 100ms ease, box-shadow 100ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html[data-theme="dark"] .desk-transport {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 230, 0.1),
+    0 0 0 1px rgba(0, 0, 0, 0.6),
+    0 4px 0 #11100F,
+    0 10px 16px -6px rgba(0, 0, 0, 0.8);
+}
+
+.desk-transport:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 0 1px rgba(var(--desk-shadow-rgb), 0.12),
+    0 1px 0 var(--desk-skirt),
+    0 3px 5px -2px rgba(var(--desk-shadow-rgb), 0.4);
+}
+
+.desk-transport--main {
+  width: 84px;
+  height: 84px;
+  margin-top: 0;
+  color: #fffaf4;
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 236, 214, 0.85), transparent 46%),
+    radial-gradient(circle at 50% 50%, #FF9C42, #F97316 70%, #E2620E);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 236, 214, 0.7),
+    inset 0 -3px 6px rgba(150, 55, 0, 0.25),
+    0 0 0 1px rgba(170, 70, 5, 0.4),
+    0 6px 0 var(--desk-orange-skirt),
+    0 16px 24px -8px rgba(201, 90, 12, 0.6);
+}
+
+.desk-transport:focus-visible { outline: 3px solid var(--desk-orange, #f97316); outline-offset: 5px; }
+
+@media (max-width: 380px) {
+  .desk-timer-modes .btn-group { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .desk-clock { width: min(100%, 300px); }
+  .desk-transport-row { gap: 16px; }
+}
+
+html[data-theme="dark"] .desk-transport--main {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 236, 214, 0.6),
+    inset 0 -3px 6px rgba(150, 55, 0, 0.3),
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 6px 0 #8A3A05,
+    0 16px 28px -8px rgba(249, 115, 22, 0.4);
+}
+
+/* Running: the big key stays latched down, like a pressed play key. */
+.desk-transport--main.is-down,
+.desk-transport--main:active {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 3px 6px rgba(150, 55, 0, 0.35),
+    0 0 0 1px rgba(170, 70, 5, 0.45),
+    0 2px 0 var(--desk-orange-skirt),
+    0 6px 10px -4px rgba(201, 90, 12, 0.55);
+}
+
+.desk-timer.is-break .desk-transport--main {
+  color: #FFDFC2;
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.25), transparent 46%),
+    radial-gradient(circle at 50% 50%, #4A4642, #2E2B28 70%, #1E1C1A);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 6px 0 #0F0E0D,
+    0 16px 24px -8px rgba(0, 0, 0, 0.55);
+}
+
+.desk-transport-cap {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--desk-muted);
+  white-space: nowrap;
+}
+
+.desk-transport-cap--main { color: var(--desk-ink); font-weight: 600; }
+
+.desk-distraction {
+  align-self: center;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 10px;
+}
+
+.desk-counter {
+  min-width: 26px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  background: #252525;
+  color: #FF9C42;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+/* --------------------------------------------------------------------------
+   Weekly trend: bars are orange rods standing in recessed slots
+   -------------------------------------------------------------------------- */
+
+.sf-app .sf-trend-bar-track {
+  background: var(--desk-well-bg) !important;
+  box-shadow: var(--desk-recess) !important;
+  border-radius: 8px !important;
+  border: 0 !important;
+}
+
+.sf-app .sf-trend-bar {
+  background: linear-gradient(90deg, #E2620E, #FF9C42 45%, #F97316) !important;
+  border-radius: 6px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 214, 0.7), 0 1px 2px rgba(150, 55, 0, 0.3) !important;
+}
+
+.sf-app .sf-trend-day.is-selected {
+  background: var(--desk-peach) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-theme="dark"] .sf-app .sf-trend-day.is-selected { background: #3A2B1F !important; }
+
+.sf-app .sf-trend-total {
+  font-weight: 600 !important;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-app .sf-unit-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--desk-well-bg);
+  box-shadow: var(--desk-recess);
+}
+
+.sf-app .sf-unit-switch .btn-link { color: var(--desk-muted) !important; text-decoration: none; }
+
+/* --------------------------------------------------------------------------
+   Reduced motion
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-led.is-on { animation: none; }
+  .desk-clock-fill, .desk-clock-knob, .desk-clock-tick, .desk-gauge-pointer, .desk-gauge-arc { transition: none; }
+  .desk-transport, .desk-key { transition: none; }
+}

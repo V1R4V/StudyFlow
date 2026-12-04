@@ -1,0 +1,54 @@
+/* Agent and settings: a quiet writing desk with raised keys and inset controls. */
+.sf-agent-page.sf-agent-page,
+[data-theme="dark"] .sf-agent-page.sf-agent-page {
+  --agent-panel: var(--desk-canvas-deep);
+  --agent-surface: var(--desk-paper);
+  --agent-line: var(--desk-line);
+  --agent-shadow: var(--desk-sheet-shadow);
+  --lift-1: var(--desk-sheet-shadow);
+  --lift-2: var(--desk-sheet-shadow-lift);
+  --edge: inset 0 1px rgba(255,255,255,.32);
+}
+.sf-agent-page .sf-agent-history,
+.sf-agent-page .sf-agent-chat { border-radius: 1.2rem; border-color: var(--desk-line); background: var(--desk-paper); box-shadow: var(--desk-sheet-shadow); }
+.sf-agent-page .sf-agent-history { background: var(--desk-canvas-deep); box-shadow: var(--desk-recess); }
+.sf-agent-page .sf-agent-chatbar { border-bottom-color: var(--desk-line); }
+.sf-agent-page .sf-agent-new,
+.sf-agent-page .sf-agent-suggestion,
+.sf-agent-page .sf-status { background: var(--desk-key-face); border: 1px solid var(--desk-line); color: var(--desk-ink); box-shadow: var(--desk-key-shadow); }
+.sf-agent-page .sf-agent-new { min-height: 2.75rem; border-radius: .75rem; }
+.sf-agent-page .sf-agent-suggestion { border-radius: .9rem; padding: 1rem; min-height: 5.5rem; }
+.sf-agent-page .sf-agent-suggestion:hover:not(:disabled) { background: var(--desk-key-face); border-color: color-mix(in srgb, var(--desk-orange) 42%, var(--desk-line)); box-shadow: var(--desk-sheet-shadow-lift); }
+.sf-agent-page .sf-agent-suggestion:active:not(:disabled),
+.sf-agent-page .sf-agent-new:active:not(:disabled) { transform: translateY(2px); box-shadow: var(--desk-key-shadow-down); }
+.sf-agent-page .sf-msg-user { background: var(--desk-orange-face); color: white; box-shadow: var(--desk-orange-shadow); }
+.sf-agent-page .sf-agent-thread { max-width: 48rem; }
+.sf-agent-page .sf-msg-agent-text { color: var(--desk-ink); line-height: 1.68; }
+.sf-agent-page .sf-msg-agent-meta { color: var(--desk-muted); }
+.sf-agent-page .sf-msg-error { border: 1px solid color-mix(in srgb, var(--danger) 18%, transparent); border-radius: .9rem; background: color-mix(in srgb, var(--danger) 7%, var(--desk-paper)); color: var(--danger-text); }
+.sf-agent-page .sf-proposal { border: 1px solid var(--desk-line); border-radius: 1rem; background: var(--desk-paper); box-shadow: var(--desk-sheet-shadow); }
+.sf-agent-page .sf-proposal-head,
+.sf-agent-page .sf-proposal-foot { border-color: var(--desk-line); }
+.sf-agent-page .sf-proposal-foot { background: var(--desk-well-bg); }
+.sf-agent-page .sf-chip { background: var(--desk-key-face); box-shadow: var(--desk-key-shadow); color: var(--desk-ink); }
+.sf-agent-page .sf-chip.is-on { background: var(--desk-orange-face); box-shadow: var(--desk-orange-shadow); color: white; }
+.sf-agent-page .sf-agent-composer-wrap { padding: .75rem 1.5rem 1.2rem; }
+.sf-agent-page .sf-composer { border-radius: 1rem; border-color: var(--desk-line); background: var(--desk-well-bg); box-shadow: var(--desk-recess); }
+.sf-agent-page .sf-composer:focus-within { border-color: var(--desk-orange); box-shadow: var(--desk-recess), 0 0 0 3px var(--focus-ring); }
+.sf-agent-page .sf-model { background: var(--desk-key-face); border: 1px solid var(--desk-line); box-shadow: var(--desk-key-shadow); }
+.sf-agent-page .sf-send { background: var(--desk-orange-face); box-shadow: var(--desk-orange-shadow); color: #fff; }
+.sf-agent-page .sf-send:active:not(:disabled) { transform: translateY(2px); box-shadow: var(--desk-orange-shadow-down); }
+.sf-agent-page .sf-send:disabled { box-shadow: none; }
+.sf-settings.sf-settings,
+[data-theme="dark"] .sf-settings.sf-settings { --set-surface: var(--desk-paper); --set-panel: var(--desk-well-bg); --set-line: var(--desk-line); --set-shadow: var(--desk-sheet-shadow); }
+.sf-settings .sf-set-card { border-color: var(--desk-line); border-radius: 1rem; background: var(--desk-paper); box-shadow: var(--desk-sheet-shadow); }
+.sf-settings .sf-set-icon { color: var(--desk-orange-deep); background: color-mix(in srgb, var(--desk-orange) 12%, var(--desk-paper)); box-shadow: inset 0 1px 1px rgba(255,255,255,.5), 0 2px 0 color-mix(in srgb, var(--desk-orange) 18%, var(--desk-skirt)); }
+.sf-settings .sf-set-guide { background: var(--desk-well-bg); }
+.sf-settings .sf-set-code { border-radius: .7rem; background: var(--desk-well-bg); box-shadow: var(--desk-recess); }
+.sf-settings .sf-set-action { min-height: 2.65rem; border-radius: .7rem; }
+.sf-settings .mantine-Switch-track { box-shadow: var(--desk-recess); }
+.sf-settings .mantine-Switch-thumb { box-shadow: var(--desk-key-shadow); }
+.sf-settings .mantine-Switch-input:checked + .mantine-Switch-track { background: var(--desk-orange-face); border-color: var(--desk-orange-deep); }
+@media (max-width: 767.98px) { .sf-agent-page .sf-agent-layout { grid-template-columns: minmax(0, 1fr); } .sf-agent-page .sf-agent-history { height: auto; } }
+@media (max-width: 575.98px) { .sf-agent-page .sf-agent-composer-wrap { padding: .5rem .75rem .8rem; } .sf-settings .sf-set-row { padding-inline: .9rem; } }
+@media (prefers-reduced-motion: reduce) { .sf-agent-page .sf-agent-suggestion:active:not(:disabled), .sf-agent-page .sf-agent-new:active:not(:disabled), .sf-agent-page .sf-send:active:not(:disabled) { transform: none; } }

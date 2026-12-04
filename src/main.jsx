@@ -28,6 +28,13 @@ import '@mantine/dates/styles.css'
 import 'bootstrap/dist/css/bootstrap.min.css'
 import './styles/variables.css'
 import './App.css'
+import './styles/desk.css'
+import './styles/desk-objects.css'
+import './styles/desk-sessions.css'
+import './styles/desk-statistics.css'
+import './styles/desk-planning.css'
+import './styles/desk-agent-settings.css'
+import './styles/desk-public.css'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(
