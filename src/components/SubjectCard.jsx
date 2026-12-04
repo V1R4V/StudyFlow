@@ -16,7 +16,7 @@ export default function SubjectCard({ subject, onEdit, onDelete }) {
       <Card.Body>
         <div className="d-flex align-items-center justify-content-between gap-3 mb-4">
           <div className="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
-            <SubjectIconTile icon={resolveSubjectIcon(subject)} color={paint(subject)} />
+            <SubjectIconTile icon={resolveSubjectIcon(subject)} color={paint(subject)} plain={subject.iconTint === false} />
             <h2 className="h5 mb-0 sf-subject-name">{subject.name}</h2>
           </div>
           <div className="d-flex gap-2 flex-shrink-0">

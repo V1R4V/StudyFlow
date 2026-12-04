@@ -73,12 +73,12 @@ StudyFlow looks like a physical study desk: porcelain and graphite surfaces, one
 
 | What | Where | Notes |
 |---|---|---|
-| Logo | `src/components/BrandMark.jsx`, `public/favicon.svg` | Porcelain tile holding an orange dial. Drawn as SVG so it stays sharp at any size. |
-| Subject marks | `public/desk/mark-*-{light,dark}.webp` | 36 rendered desk objects, 192px, a light and a dark version each, grouped in the picker as study and work, computing, maths and science, and humanities and arts. |
+| Logo | `src/components/BrandMark.jsx`, `public/favicon.svg`, `public/favicon-dark.svg` | Porcelain tile holding an orange dial; at night a graphite tile with an ivory dial. Used in the sidebar, sign-in, invite and landing pages (the landing page is always light). The browser tab icon switches with the theme too. |
+| Subject marks | `public/desk/mark-*-{light,dark}.webp` | 48 rendered desk objects, 192px, a light and a dark version each, grouped in the picker as study and work, computing, maths and science, and humanities and arts. |
 | Engraved glyphs | `src/components/SubjectIconTile.jsx` | 32 Phosphor duotone icons grouped by field of study (computing, maths and data, sciences, humanities and languages, arts and media, career and life). |
 | Empty states | `public/desk/empty-*.webp` | Timer (no sessions), index cards (no reminders), keycap (404). Light mode only. |
 
-Every subject gets an icon tile tinted with its own colour, in light and dark. Pick one in Subjects (edit or add); **Auto** chooses a mark from the subject's name, so "CS564" gets the database, "MATH340" the calculator and "CS640 Networks" the router. The choice is saved as the subject's `icon` field.
+Every subject gets an icon tile tinted with its own colour, in light and dark. Pick one in Subjects (edit or add); **Auto** chooses a mark from the subject's name, so "CS564" gets the database, "MATH340" the calculator and "CS640 Networks" the router. The choice is saved as the subject's `icon` field. The **Hue** switch beside the preview turns the tint off for a plain porcelain (or graphite) tile; that's saved as `iconTint: false`, and the subject keeps its colour everywhere else.
 
 The source art (Gemini sheets, concepts, screenshots) lives outside the repo in `~/Code/Frontend_Assets_From_Vibhrav/StudyFlow/`.
 

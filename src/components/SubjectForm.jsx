@@ -39,6 +39,7 @@ export default function SubjectForm(props) {
   const [name, setName] = useState(initial?.name ?? '');
   const [color, setColor] = useState(initial?.color ?? COLOR_OPTIONS[0].value);
   const [icon, setIcon] = useState(isSubjectIcon(initial?.icon) ? initial.icon : 'auto');
+  const [iconTint, setIconTint] = useState(initial?.iconTint !== false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const colorInputRef = useRef(null);
@@ -60,12 +61,13 @@ export default function SubjectForm(props) {
     setSaving(true);
     try {
       if (isEdit) {
-        await onSave({ name: trimmedName, color, icon });
+        await onSave({ name: trimmedName, color, icon, iconTint });
       } else {
-        await onAdd({ id: Date.now(), name: trimmedName, color, icon, dailyGoal: 0, weeklyGoal: 0, totalTimeSpent: 0 });
+        await onAdd({ id: Date.now(), name: trimmedName, color, icon, iconTint, dailyGoal: 0, weeklyGoal: 0, totalTimeSpent: 0 });
         setName('');
         setColor(COLOR_OPTIONS[0].value);
         setIcon('auto');
+        setIconTint(true);
       }
     } catch {
       setError('Your subject could not be saved. Please try again.');
@@ -176,11 +178,21 @@ export default function SubjectForm(props) {
                 </div>
               </fieldset>
               <div className="sf-subject-preview mb-3" aria-live="polite">
-                <SubjectIconTile icon={resolveSubjectIcon({ name, icon })} color={color} />
+                <SubjectIconTile icon={resolveSubjectIcon({ name, icon })} color={color} plain={!iconTint} />
                 <div className="min-w-0">
                   <div className="sf-subject-preview-name">{name.trim() || 'New subject'}</div>
                   <div className="small text-muted">{icon === 'auto' ? 'Icon picked from the name' : 'Your pick'}</div>
                 </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={iconTint}
+                  className="sf-material-switch ms-auto"
+                  onClick={() => setIconTint(!iconTint)}
+                >
+                  <span className="sf-material-switch-track" aria-hidden="true"><span className="sf-material-switch-knob" /></span>
+                  <span>Hue</span>
+                </button>
               </div>
               <p className="small text-muted mb-4">Weekly goals and schedules live in <Link to="/app/command">Command Center</Link>.</p>
 
@@ -212,7 +224,7 @@ export default function SubjectForm(props) {
                               className="sf-icon-option"
                               onClick={() => setIcon(value)}
                             >
-                              <SubjectIconTile icon={resolveSubjectIcon({ name, icon: value })} color={color} size={44} />
+                              <SubjectIconTile icon={resolveSubjectIcon({ name, icon: value })} color={color} plain={!iconTint} size={44} />
                               <span>{label}</span>
                             </button>
                           ))}

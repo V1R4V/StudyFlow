@@ -919,6 +919,8 @@ html[data-theme="dark"] .sf-subject-mark {
 }
 html[data-theme="dark"] .sf-subject-mark img { mix-blend-mode: screen; }
 html[data-theme="dark"] .sf-subject-mark svg { filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .55)); }
+/* No hue: the plain porcelain key (graphite at night); the subject keeps its colour everywhere else. */
+html .sf-subject-mark.is-plain { color: var(--desk-muted); background: var(--desk-key-face); box-shadow: var(--desk-key-shadow); }
 @supports (corner-shape: squircle) { html body .sf-subject-mark { corner-shape: squircle; border-radius: calc(var(--mark-size) * .4); } }
 
 /* Subject icon picker */
