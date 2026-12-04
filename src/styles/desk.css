@@ -31,7 +31,7 @@
   --desk-line-strong: rgba(37, 37, 37, 0.14);
   --desk-engrave: rgba(37, 37, 37, 0.42);
   --desk-shadow-rgb: 74, 52, 30;
-  --desk-lamp: transparent;
+  --desk-lamp: none;
 
   --desk-font: 'Onest', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --desk-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;

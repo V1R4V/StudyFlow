@@ -16,9 +16,9 @@ export default function StudyTimer(props) {
   const isCountdown = t.targetSeconds > 0;
   const displaySeconds = isCountdown ? t.targetSeconds - t.secondsElapsed : t.secondsElapsed;
   const isPaused = !t.isRunning && t.secondsElapsed > 0;
-  // Countdowns fill the channel to their end; the stopwatch fills it over one hour.
+  // A countdown shows the time remaining; the stopwatch fills over one hour.
   const progress = isCountdown
-    ? Math.min(1, t.secondsElapsed / t.targetSeconds)
+    ? Math.max(0, Math.min(1, (t.targetSeconds - t.secondsElapsed) / t.targetSeconds))
     : (t.secondsElapsed % 3600) / 3600;
 
   let subtitle = 'Ready to dive into deep work?';
