@@ -1732,7 +1732,7 @@ export default function Statistics() {
           </Row>
 
           {/* Distribution row */}
-          <Row className="g-3 mb-4">
+          <Row className="g-3 mb-4 align-items-start sf-row-natural">
             <Col lg={5}>
               <Card className="h-100 sf-stats-distribution">
                 <Card.Header>Time distribution</Card.Header>

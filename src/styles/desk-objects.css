@@ -723,45 +723,79 @@ html[data-theme="dark"] .sf-range-dial { box-shadow: var(--desk-recess), 0 1px 0
 }
 @media (prefers-reduced-motion: reduce) { .sf-range-dial-thumb { transition-duration: 1ms; } }
 
-/* ── Material switch: a glossy knob in a recessed well (porcelain by day, brushed graphite by night) ── */
+/* ── Metal switch, one look for every switch in the app (Statistics, Settings/Mantine, Bootstrap):
+   a brushed light-grey aluminium track that lights anodised orange when on, and a machined chrome knob
+   that springs across (damping 0.78, ~2% overshoot) and squashes slightly while pressed. ── */
+:root {
+  --switch-spring: linear(0, 0.042, 0.142, 0.269, 0.404, 0.533, 0.647, 0.745, 0.825, 0.887, 0.934, 0.968, 0.991, 1.006, 1.015, 1.019, 1.02, 1.019, 1.017, 1.015, 1.012, 1.009, 1.007, 1.005, 1.003, 1.002, 1.001, 1.001, 1, 1, 1);
+  --switch-off: #D5D8DC;
+  --switch-on: #F47216;
+  --switch-brush: repeating-linear-gradient(90deg, rgba(255, 255, 255, .22) 0 1px, rgba(0, 0, 0, .025) 1px 2px);
+  --switch-shade: linear-gradient(180deg, rgba(0, 0, 0, .10), rgba(255, 255, 255, .22) 70%);
+  --switch-well: inset 0 2px 4px rgba(20, 24, 30, .28), inset 0 -1px 0 rgba(255, 255, 255, .7), 0 0 0 1px rgba(20, 24, 30, .12), 0 1px 0 rgba(255, 255, 255, .9);
+  --switch-well-on: inset 0 2px 4px rgba(120, 40, 0, .35), inset 0 -1px 0 rgba(255, 220, 190, .5), 0 0 0 1px rgba(170, 70, 5, .35), 0 0 16px -4px rgba(249, 115, 22, .55);
+  --switch-knob: radial-gradient(circle at 36% 28%, #fff 0 9%, #F4F5F7 22%, #D2D6DB 52%, #A9AFB7 78%, #8C929A 100%);
+  --switch-knob-shadow: inset 0 1px 1px rgba(255, 255, 255, .95), inset 0 -1px 2px rgba(0, 0, 0, .18), 0 1px 1px rgba(0, 0, 0, .22), 0 3px 7px rgba(20, 24, 30, .3);
+}
+html[data-theme="dark"] {
+  --switch-off: #303235;
+  --switch-brush: repeating-linear-gradient(90deg, rgba(255, 255, 255, .05) 0 1px, rgba(0, 0, 0, .06) 1px 2px);
+  --switch-shade: linear-gradient(180deg, rgba(0, 0, 0, .35), rgba(255, 255, 255, .04) 70%);
+  --switch-well: inset 0 2px 5px rgba(0, 0, 0, .7), inset 0 -1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(0, 0, 0, .6);
+  --switch-well-on: inset 0 2px 5px rgba(90, 30, 0, .6), inset 0 -1px 0 rgba(255, 200, 150, .25), 0 0 0 1px rgba(0, 0, 0, .55), 0 0 18px -4px rgba(255, 140, 50, .6);
+  --switch-knob: radial-gradient(circle at 36% 28%, #fff 0 8%, #E4E7EA 22%, #AEB4BB 52%, #7B828B 80%, #5E646C 100%);
+  --switch-knob-shadow: inset 0 1px 1px rgba(255, 255, 255, .8), inset 0 -1px 2px rgba(0, 0, 0, .3), 0 1px 1px rgba(0, 0, 0, .5), 0 3px 8px rgba(0, 0, 0, .65);
+}
+
 .sf-material-switch {
   display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px;
-  border: 0; background: none; color: var(--desk-ink); font: 500 .875rem/1 var(--desk-font);
+  border: 0; background: none; color: var(--desk-ink); font: 500 .875rem/1 var(--desk-font); cursor: pointer;
 }
-.sf-material-switch-track {
-  position: relative; width: 58px; height: 34px; border-radius: 999px; padding: 4px;
-  background: linear-gradient(180deg, #E4E0DA, #F4F2EF 70%);
-  box-shadow: inset 0 2px 4px rgba(37, 30, 22, .2), inset 0 -1px 0 rgba(255, 255, 255, .9), 0 0 0 1px rgba(37, 30, 22, .08), 0 1px 0 #fff;
-  transition: background 240ms ease, box-shadow 240ms ease;
+.sf-material-switch-track,
+html body .mantine-Switch-track {
+  position: relative; display: block; flex: none; width: 60px; min-width: 60px; height: 34px; padding: 0; border: 0; border-radius: 999px;
+  background-color: var(--switch-off); background-image: var(--switch-brush), var(--switch-shade);
+  box-shadow: var(--switch-well); cursor: pointer;
+  transition: background-color 320ms ease, box-shadow 320ms ease;
 }
-.sf-material-switch-knob {
-  position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #fff 0 20%, #F6F4F1 46%, #DCD7D0 100%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 3px 6px rgba(37, 30, 22, .28), 0 1px 2px rgba(37, 30, 22, .3);
-  transition: transform 380ms cubic-bezier(0.32, 0.72, 0, 1);
+.sf-material-switch-knob,
+html body .mantine-Switch-thumb {
+  --x: 0px; --sx: 1; --sy: 1;
+  position: absolute; top: 3px; left: 3px; inset-inline-start: 3px; width: 28px; height: 28px; border: 0; border-radius: 50%;
+  background: repeating-radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0) 0 1px, rgba(0, 0, 0, .035) 1px 2px), var(--switch-knob);
+  box-shadow: var(--switch-knob-shadow);
+  transform: translateX(var(--x)) scale(var(--sx), var(--sy)); transform-origin: left center;
+  transition: transform 600ms var(--switch-spring);
 }
-.sf-material-switch[aria-checked="true"] .sf-material-switch-track {
-  background: linear-gradient(180deg, #F3C59B, #FFE2C7 75%);
-  box-shadow: inset 0 2px 4px rgba(150, 60, 0, .28), inset 0 -1px 0 rgba(255, 248, 240, .9), 0 0 0 1px rgba(201, 90, 12, .25), 0 1px 0 #fff;
-}
-.sf-material-switch[aria-checked="true"] .sf-material-switch-knob { transform: translateX(24px); }
-.sf-material-switch:active .sf-material-switch-knob { width: 30px; }
-.sf-material-switch[aria-checked="true"]:active .sf-material-switch-knob { transform: translateX(20px); }
+html body .mantine-Switch-thumb::before { display: none; }
+.sf-material-switch[aria-checked="true"] .sf-material-switch-track,
+html body .mantine-Switch-root[data-checked="true"] .mantine-Switch-track { background-color: var(--switch-on); box-shadow: var(--switch-well-on); }
+.sf-material-switch[aria-checked="true"] .sf-material-switch-knob,
+html body .mantine-Switch-root[data-checked="true"] .mantine-Switch-thumb { --x: 26px; transform-origin: right center; }
+.sf-material-switch:active .sf-material-switch-knob,
+html body .mantine-Switch-root:active .mantine-Switch-thumb { --sx: 1.14; --sy: .94; transition-duration: 220ms; }
 .sf-material-switch:focus-visible { outline: none; }
-.sf-material-switch:focus-visible .sf-material-switch-track { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-html[data-theme="dark"] .sf-material-switch-track {
-  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px), linear-gradient(180deg, #121110, #24211F);
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .7), inset 0 -1px 0 rgba(255, 244, 230, .06), 0 0 0 1px rgba(0, 0, 0, .6);
+.sf-material-switch:focus-visible .sf-material-switch-track,
+html body .mantine-Switch-input:focus-visible + .mantine-Switch-track { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+html body .mantine-Switch-root[data-disabled="true"] .mantine-Switch-track,
+html body .mantine-Switch-input:disabled + .mantine-Switch-track { opacity: .5; cursor: not-allowed; }
+
+html body .form-switch .form-check-input,
+html body .form-check-input[role="switch"] {
+  width: 60px; height: 34px; border: 0; border-radius: 999px; background-color: var(--switch-off);
+  background-image: radial-gradient(circle closest-side, #F4F5F7, #C9CDD3 72%, #8C929A 96%, transparent 100%), var(--switch-brush), var(--switch-shade);
+  background-size: 28px 28px, 100% 100%, 100% 100%; background-position: 3px 50%, 0 0, 0 0; background-repeat: no-repeat;
+  box-shadow: var(--switch-well);
+  transition: background-position 600ms var(--switch-spring), background-color 320ms ease, box-shadow 320ms ease;
 }
-html[data-theme="dark"] .sf-material-switch-knob {
-  background: radial-gradient(circle at 35% 28%, #F4F1EC 0 14%, #B9B3AC 48%, #6E6862 100%);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 3px 8px rgba(0, 0, 0, .6);
+html body .form-switch .form-check-input:checked,
+html body .form-check-input[role="switch"]:checked { background-color: var(--switch-on); background-position: 29px 50%, 0 0, 0 0; box-shadow: var(--switch-well-on); }
+html body .form-switch .form-check-input:focus-visible { box-shadow: var(--switch-well), 0 0 0 3px var(--focus-ring); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-material-switch-knob, html body .mantine-Switch-thumb { transition-duration: 1ms; }
+  html body .form-switch .form-check-input { transition-duration: 1ms; }
 }
-html[data-theme="dark"] .sf-material-switch[aria-checked="true"] .sf-material-switch-track {
-  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px), linear-gradient(180deg, #2A1A0E, #3A2414);
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, .7), inset 0 -2px 0 rgba(255, 156, 66, .55), 0 0 0 1px rgba(0, 0, 0, .6), 0 0 14px -4px rgba(255, 156, 66, .5);
-}
-@media (prefers-reduced-motion: reduce) { .sf-material-switch-knob { transition-duration: 1ms; } }
 
 /* ── Keycap fidget: four sculpted caps on an aluminium plate; pressing only moves pixels, nothing is counted or stored ── */
 .sf-fidget .card-header { display: flex; align-items: center; justify-content: space-between; }

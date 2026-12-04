@@ -229,10 +229,6 @@ export default function Sidebar() {
       </nav>
 
       <div className="sf-sidebar-footer">
-        <NavLink to="/app/settings" className={({ isActive }) => `sf-navlink sf-settings-link${isActive ? ' sf-navlink-active' : ''}`}>
-          <span className="sf-navlink-icon" aria-hidden="true"><GearIcon size={20} /></span>
-          <span>Settings</span>
-        </NavLink>
         {user ? (
           <div className="sf-user-section">
             <div className="sf-user-avatar" aria-hidden="true">
@@ -243,6 +239,14 @@ export default function Sidebar() {
                 {user.displayName || user.email}
               </div>
             </div>
+            <NavLink
+              to="/app/settings"
+              className={({ isActive }) => `sf-icon-btn sf-settings-btn${isActive ? ' is-active' : ''}`}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <GearIcon size={18} />
+            </NavLink>
             <button
               onClick={toggleTheme}
               className="sf-icon-btn"
@@ -262,6 +266,14 @@ export default function Sidebar() {
           </div>
         ) : (
           <div className="sf-footer-guest">
+            <NavLink
+              to="/app/settings"
+              className={({ isActive }) => `sf-icon-btn sf-settings-btn${isActive ? ' is-active' : ''}`}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <GearIcon size={18} />
+            </NavLink>
             <button
               onClick={toggleTheme}
               className="sf-icon-btn"

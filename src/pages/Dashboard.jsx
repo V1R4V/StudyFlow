@@ -145,7 +145,7 @@ export default function Dashboard() {
         </Col>
       </Row>
 
-      <Row className="g-3 mb-4">
+      <Row className="g-3 mb-4 align-items-start sf-row-natural">
         <Col xl={3} md={6} className="order-2 order-xl-1"><WeeklyTrendCard weekly={weekly} selectedDate={selectedDate} onSelectDate={setSelectedDate} /></Col>
         <Col xl={6} md={12} className="order-1 order-xl-2"><StudyTimer subjects={subjects} /></Col>
         <Col xl={3} md={6} className="order-3"><TodayPlanCard selectedDate={selectedDate} /></Col>

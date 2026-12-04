@@ -72,10 +72,11 @@
     0 1px 0 var(--desk-orange-skirt),
     0 3px 6px -3px rgba(201, 90, 12, 0.45);
   --desk-recess:
-    inset 0 2px 3px rgba(var(--desk-shadow-rgb), 0.12),
-    inset 0 1px 1px rgba(var(--desk-shadow-rgb), 0.08),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.85);
-  --desk-well-bg: var(--desk-canvas);
+    inset 0 2px 3px rgba(190, 95, 20, 0.10),
+    inset 0 1px 1px rgba(190, 95, 20, 0.07),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(201, 90, 12, 0.07);
+  --desk-well-bg: #FFF5EB;            /* wells are pale peach, not grey */
 
   /* Map the app's existing tokens onto the desk */
   --primary: var(--desk-orange);
@@ -192,8 +193,8 @@
 html[data-theme="dark"] {
   color-scheme: dark;
 
-  --desk-canvas: #1B1A19;
-  --desk-paper: #272523;
+  --desk-canvas: #141312;
+  --desk-paper: #232120;
   --desk-paper-2: #23211F;
   --desk-canvas-deep: #141312;
   --desk-skirt: #121110;
@@ -229,10 +230,10 @@ html[data-theme="dark"] {
     0 1px 0 #11100F,
     0 2px 4px -2px rgba(0, 0, 0, 0.7);
   --desk-recess:
-    inset 0 2px 4px rgba(0, 0, 0, 0.55),
-    inset 0 1px 1px rgba(0, 0, 0, 0.4),
-    inset 0 -1px 0 rgba(255, 244, 230, 0.05);
-  --desk-well-bg: #171615;
+    inset 0 1px 2px rgba(0, 0, 0, 0.45),
+    inset 0 -1px 0 rgba(255, 244, 230, 0.05),
+    0 0 0 1px rgba(255, 244, 230, 0.04);
+  --desk-well-bg: #2F2C29;            /* nested surfaces step lighter, never into black */
 
   --primary-dark: #FFA45C;
   --primary-tint: rgba(255, 156, 66, 0.1);
@@ -1288,3 +1289,12 @@ html body .btn-primary.disabled {
   html body .sf-keycap { border-radius: 18px; }
   html body .sf-keycap-top { border-radius: 13px; }
 }
+
+/* Sidebar: nav rows sit straight on the panel (no grey tray); Settings is a gear key in the account row. */
+html body .sf-app .sf-nav { padding: 0; background: none; box-shadow: none; }
+html body .sf-app .sf-user-section { padding: 10px 2px 0; border-radius: 0; background: none; box-shadow: none; border-top: 1px solid var(--desk-line); }
+html body .sf-settings-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+html body .sf-settings-btn.is-active { color: #252525; background: var(--desk-orange-face); box-shadow: var(--desk-orange-shadow); }
+
+/* Rows with one tall object (the focus clock, the donut) let their neighbours keep their own height. */
+html body .sf-row-natural > [class*="col"] > .card { height: auto !important; }
