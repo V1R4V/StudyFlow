@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Container, Button, Offcanvas, Spinner, Dropdown } from 'react-bootstrap';
+import { Container, Button, Offcanvas, Dropdown } from 'react-bootstrap';
+import { ReminderRows } from '../components/Skeleton';
 import { useSearchParams } from 'react-router-dom';
 import ReminderRow from '../components/ReminderRow';
 import ReminderComposer from '../components/ReminderComposer';
@@ -326,7 +327,7 @@ export default function Reminders() {
           )}
 
           {loading ? (
-            <div className="text-center py-5"><Spinner animation="border" size="sm" role="status"><span className="visually-hidden">Loading…</span></Spinner></div>
+            <div role="status"><span className="visually-hidden">Loading reminders</span><ReminderRows /></div>
           ) : groups.length === 0 ? (
             <div className="sf-rem-empty">
               <span className="sf-rem-empty-icon"><IconBell size={22} /></span>

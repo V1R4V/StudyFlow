@@ -1068,28 +1068,18 @@ button.sf-chip { cursor: pointer; }
 :is(.sf-context-stack, .sf-context-rows) .is-reply { background: #22b8a7; }
 .sf-context-stack .is-free, .sf-context-swatch.is-free { background: color-mix(in srgb, var(--text-dark) 10%, transparent); }
 
-/* Reply placeholder while the Mac answers: lines in the shape of a reply,
-   with one sheen sweeping across. CSS animation, so it stays smooth while the
-   page is busy. */
+/* Reply placeholder while the Mac answers: lines in the shape of a reply that
+   pulse like every other loading block (skeleton.css). */
 .sf-skeleton { display: grid; gap: .625rem; padding: .25rem 0 .5rem; }
 .sf-skeleton-line {
-  position: relative;
+  display: block;
   height: .75rem;
   border-radius: .375rem;
-  background: color-mix(in srgb, var(--text-dark) 7%, transparent);
-  overflow: hidden;
+  background: color-mix(in srgb, var(--text-dark) 8%, transparent);
+  animation: sf-bone-pulse 1.8s ease-in-out infinite;
 }
-.sf-skeleton-line::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text-dark) 9%, transparent) 50%, transparent);
-  transform: translateX(-100%);
-  animation: sf-sheen 1.6s linear infinite;
-}
-.sf-skeleton-line:nth-child(2)::after { animation-delay: .08s; }
-.sf-skeleton-line:nth-child(3)::after { animation-delay: .16s; }
-@keyframes sf-sheen { to { transform: translateX(100%); } }
+[data-theme="dark"] .sf-skeleton-line { background: color-mix(in srgb, var(--text-dark) 12%, transparent); }
+@keyframes sf-bone-pulse { 50% { opacity: .5; } }
 .sf-skeleton-line.is-w1 { width: 92%; }
 .sf-skeleton-line.is-w2 { width: 78%; }
 .sf-skeleton-line.is-w3 { width: 54%; }
@@ -1323,7 +1313,7 @@ button.sf-chip { cursor: pointer; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sf-chat-menu, .sf-live, .sf-agent-toast, .sf-context-panel { animation: none; }
-  .sf-skeleton-line::after { animation: none; opacity: 0; }
+  .sf-skeleton-line { animation: none; }
   .sf-context-bar span, .sf-context-btn, .sf-chat-row, .sf-ghostbtn, .sf-toolbtn { transition: none; }
   .sf-item-mark.is-undoing { animation: none; }
 }

@@ -1,0 +1,30 @@
+/* Loading skeletons: flat blocks that pulse gently, shown only if loading
+   takes longer than a moment, so fast loads never flash grey. */
+.sf-bone {
+  display: block;
+  flex-shrink: 0;
+  max-width: 100%;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, var(--text-dark) 8%, transparent);
+  animation: sf-bone-pulse 1.8s ease-in-out infinite;
+}
+[data-theme="dark"] .sf-bone { background: color-mix(in srgb, var(--text-dark) 12%, transparent); }
+@keyframes sf-bone-pulse { 50% { opacity: 0.5; } }
+
+.sf-skel-page { animation: sf-skel-appear 0.2s cubic-bezier(0.23, 1, 0.32, 1) 0.15s both; }
+@keyframes sf-skel-appear { from { opacity: 0; } }
+
+.sf-skel-stack { display: flex; flex-direction: column; gap: 0.75rem; }
+.sf-skel-stack.is-tight { flex: 1; gap: 0.5rem; }
+.sf-skel-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.25rem; }
+.sf-skel-agent { display: grid; grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); gap: 1rem; min-height: 24rem; }
+
+@media (max-width: 767.98px) {
+  .sf-skel-agent { grid-template-columns: minmax(0, 1fr); }
+  .sf-skel-agent > :first-child { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-bone { animation: none; }
+  .sf-skel-page { animation: none; }
+}
