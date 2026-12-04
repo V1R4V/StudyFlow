@@ -16,6 +16,10 @@ test('subject names map to desk marks, unknown names keep their letter', () => {
   assert.equal(subjectMark('Organic chemistry'), 'molecule');
   assert.equal(subjectMark('History of Rome'), 'column');
   assert.equal(subjectMark('Music theory'), 'headphones');
+  assert.equal(subjectMark('PSYCH202'), 'brain');
+  assert.equal(subjectMark('Intro to astronomy'), 'telescope');
+  assert.equal(subjectMark('Physics 2'), 'magnet');
+  assert.equal(subjectMark('Discrete math'), 'abacus');
   assert.equal(subjectMark('Pottery'), null);
   assert.equal(subjectMark(undefined), null);
 });
