@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Container, Card, Form, Table, Button, Row, Col, Badge, Alert } from 'react-bootstrap';
 import EndSessionModal from '../components/EndSessionModal';
 import KpiCard from '../components/KpiCard';
+import RangeDial from '../components/RangeDial';
 import Icon from '../components/Icon';
 import { useStudyData } from '../context/StudyDataContext';
 import { sessionMatchesSubject, localDateString, shiftDateStr, getSessionMinutes } from '../utils/sessions';
@@ -15,6 +16,7 @@ import {
   compareSessionsNewest,
   sessionActivityStats,
 } from '../utils/sessionHistory';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 function formatHours(minutes) {
   return (minutes / 60).toFixed(1);
@@ -133,13 +135,13 @@ function Stars({ rating }) {
 }
 
 const DATE_RANGES = [
-  { value: 'all', label: 'All time' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: '90d', label: 'Last 90 days' },
-  { value: 'thisWeek', label: 'This week (Sun–Sat)' },
-  { value: 'thisMonth', label: 'This month' },
-  { value: 'custom', label: 'Custom range…' },
+  { value: 'thisWeek', label: 'This week', short: 'Wk' },
+  { value: '7d', label: '7 days', short: '7d' },
+  { value: 'thisMonth', label: 'This month', short: 'Mo' },
+  { value: '30d', label: '30 days', short: '30d' },
+  { value: '90d', label: '90 days', short: '90d' },
+  { value: 'all', label: 'All time', short: 'All' },
+  { value: 'custom', label: 'Custom', short: 'Pick' },
 ];
 
 const GROUPINGS = [
@@ -224,6 +226,7 @@ function groupLabel(key, grouping) {
 }
 
 export default function Sessions() {
+  const paint = useSubjectPaint();
   const { timeZone } = useTimeZone();
   const { subjects, sessions, updateSession, deleteSession, addSession } = useStudyData();
   const todayStr = localDateString();
@@ -463,7 +466,7 @@ export default function Sessions() {
 
   function renderRow(s) {
     const subj = subjects.find(sub => sessionMatchesSubject(s, sub));
-    const color = subj?.color || s.subjectColor || '#6b7280';
+    const color = (subj ? paint(subj) : s.subjectColor) || '#6b7280';
     const timeRange = formatSessionTimeRange(s, undefined, timeZone);
     return (
       <tr key={s.id}>
@@ -596,8 +599,11 @@ export default function Sessions() {
 
       <Card className="mb-3">
         <Card.Body className="py-3">
+          <div className="sf-stats-range mt-0 mb-3">
+            <RangeDial options={DATE_RANGES} value={dateRange} onChange={value => setFilterParam('range', value)} label="Date range" />
+          </div>
           <Row className="g-3 align-items-end">
-            <Col md={3} sm={6}>
+            <Col md={4} sm={6}>
               <Form.Group controlId="filter-subject">
                 <Form.Label className="small text-muted mb-1">Subject</Form.Label>
                 <Form.Select
@@ -612,21 +618,7 @@ export default function Sessions() {
                 </Form.Select>
               </Form.Group>
             </Col>
-            <Col md={3} sm={6}>
-              <Form.Group controlId="filter-range">
-                <Form.Label className="small text-muted mb-1">Date range</Form.Label>
-                <Form.Select
-                  size="sm"
-                  value={dateRange}
-                  onChange={e => setFilterParam('range', e.target.value)}
-                >
-                  {DATE_RANGES.map(r => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
-                </Form.Select>
-              </Form.Group>
-            </Col>
-            <Col md={3} sm={6}>
+            <Col md={4} sm={6}>
               <Form.Group controlId="filter-grouping">
                 <Form.Label className="small text-muted mb-1">Aggregate by</Form.Label>
                 <Form.Select
@@ -640,7 +632,7 @@ export default function Sessions() {
                 </Form.Select>
               </Form.Group>
             </Col>
-            <Col md={3} sm={6} className="d-flex justify-content-md-end">
+            <Col md={4} sm={12} className="d-flex justify-content-md-end">
               <Button
                 size="sm"
                 variant="outline-secondary"
@@ -706,7 +698,7 @@ export default function Sessions() {
       <Row className="g-3 mb-3">
         <Col md={3} sm={6}>
           <KpiCard
-            label="Sessions Today"
+            label="Sessions today"
             value={sessionStats.todayCount}
             unit={sessionStats.todayCount === 1 ? 'session' : 'sessions'}
             sub={
@@ -718,7 +710,7 @@ export default function Sessions() {
         </Col>
         <Col md={3} sm={6}>
           <KpiCard
-            label="Sessions This Week"
+            label="Sessions this week"
             value={sessionStats.thisWeek}
             unit={sessionStats.thisWeek === 1 ? 'session' : 'sessions'}
             sub={`vs ${sessionStats.lastWeek} by ${new Date(`${todayStr}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' })} last week`}
@@ -736,7 +728,7 @@ export default function Sessions() {
         </Col>
         <Col md={3} sm={6}>
           <KpiCard
-            label="Sessions / Active Day"
+            label="Sessions per active day"
             value={sessionStats.total > 0 ? sessionStats.avgPerActiveDay.toFixed(1) : '–'}
             unit="sessions"
             sub={
@@ -748,7 +740,7 @@ export default function Sessions() {
         </Col>
         <Col md={3} sm={6}>
           <KpiCard
-            label="Best Day"
+            label="Best day"
             value={sessionStats.bestCount > 0 ? sessionStats.bestCount : '–'}
             unit={sessionStats.bestCount === 1 ? 'session' : 'sessions'}
             sub={
@@ -766,7 +758,7 @@ export default function Sessions() {
 
       <Card>
         <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <h2 className="h6 mb-0 fw-semibold">Session History</h2>
+          <h2 className="h6 mb-0 fw-semibold">Session history</h2>
           {summary.count > 0 && (
             <span className="small text-muted">
               {summary.count} {summary.count === 1 ? 'session' : 'sessions'} ·{' '}

@@ -1,11 +1,14 @@
 import { useTimeZone } from '../hooks/useTimeZone';
 import StudyTimingCard from '../components/StudyTimingCard';
 import { studyTimingSummary } from '../utils/sessionTiming';
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Container, Row, Col, Card, Form, Button, ButtonGroup } from 'react-bootstrap';
 import HelpTip from '../components/HelpTip';
+import RangeDial from '../components/RangeDial';
 import { useStudyData } from '../context/StudyDataContext';
+import { useTheme } from '../context/ThemeContext';
+import { displaySubjects, setChartColors, useChartColors } from '../utils/subjectColors';
 import {
   sessionMatchesSubject,
   getSessionMinutes,
@@ -14,14 +17,16 @@ import {
 } from '../utils/sessions';
 
 const RANGE_OPTIONS = [
-  { value: 'day', label: 'Single day' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: '30d', label: 'Last 30 days' },
-  { value: '90d', label: 'Last 90 days' },
-  { value: 'ytd', label: 'Year to date' },
-  { value: 'all', label: 'All time' },
-  { value: 'custom', label: 'Custom range' },
+  { value: 'day', label: 'Single day', dial: 'Day', short: 'Day' },
+  { value: '7d', label: 'Last 7 days', dial: '7 days', short: '7d' },
+  { value: '30d', label: 'Last 30 days', dial: '30 days', short: '30d' },
+  { value: '90d', label: 'Last 90 days', dial: '90 days', short: '90d' },
+  { value: 'ytd', label: 'Year to date', dial: 'This year', short: 'YTD' },
+  { value: 'all', label: 'All time', dial: 'All time', short: 'All' },
+  { value: 'custom', label: 'Custom range', dial: 'Custom', short: 'Pick' },
 ];
+
+const DIAL_OPTIONS = RANGE_OPTIONS.map(o => ({ value: o.value, label: o.dial, short: o.short }));
 
 const DOW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTH_LABELS = [
@@ -230,9 +235,10 @@ function currentStreakDays(sessions, todayStr) {
 
 // SVG donut. Items: { label, value, color }. Empty state when total is 0.
 function DonutChart({ items, totalLabel, totalValue }) {
+  const gradientId = useId().replace(/:/g, '');
   const total = items.reduce((acc, i) => acc + i.value, 0);
-  const cx = 100;
-  const cy = 100;
+  const cx = 120;
+  const cy = 120;
   const radius = 78;
   const strokeWidth = 22;
   const circumference = 2 * Math.PI * radius;
@@ -245,21 +251,28 @@ function DonutChart({ items, totalLabel, totalValue }) {
     );
   }
 
-  let offset = 0;
   return (
     <svg
-      viewBox="0 0 200 200"
-      width="200"
-      height="200"
+      viewBox="0 0 240 240"
+      className="sf-donut-instrument"
       role="img"
       aria-label="Time distribution by subject"
     >
+      <defs>
+        <linearGradient id={`${gradientId}-surface`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="var(--desk-gauge-hi)" />
+          <stop offset="1" stopColor="var(--desk-gauge-lo)" />
+        </linearGradient>
+      </defs>
+      <circle cx={cx} cy={cy + 3} r="111" className="sf-donut-side" />
+      <circle cx={cx} cy={cy} r="111" fill={`url(#${gradientId}-surface)`} className="sf-donut-rim" />
+      <circle cx={cx} cy={cy} r="93" className="sf-donut-track-shadow" />
       <circle
         cx={cx}
         cy={cy}
         r={radius}
         fill="none"
-        stroke="var(--bg-light)"
+        stroke="var(--desk-well-bg)"
         strokeWidth={strokeWidth}
       />
       {items.map((item, i) => {
@@ -267,6 +280,7 @@ function DonutChart({ items, totalLabel, totalValue }) {
         const fraction = item.value / total;
         const dash = fraction * circumference;
         const gap = circumference - dash;
+        const offset = items.slice(0, i).reduce((sum, previous) => sum + previous.value / total * circumference, 0);
         const segment = (
           <circle
             key={i}
@@ -280,11 +294,12 @@ function DonutChart({ items, totalLabel, totalValue }) {
             strokeDashoffset={-offset}
             transform={`rotate(-90 ${cx} ${cy})`}
             strokeLinecap="butt"
+            className="sf-donut-segment"
           />
         );
-        offset += dash;
         return segment;
       })}
+      <circle cx={cx} cy={cy} r="64" fill={`url(#${gradientId}-surface)`} className="sf-donut-face" />
       <text
         x={cx}
         y={cy - 6}
@@ -300,10 +315,10 @@ function DonutChart({ items, totalLabel, totalValue }) {
         x={cx}
         y={cy + 18}
         textAnchor="middle"
-        fontSize="10"
-        fontWeight="600"
+        fontSize="11"
+        fontWeight="500"
         fill="var(--text-light)"
-        style={{ letterSpacing: 0, textTransform: 'uppercase' }}
+        style={{ letterSpacing: 0 }}
       >
         {totalLabel}
       </text>
@@ -1173,7 +1188,10 @@ function KpiCard({ label, value, sub, delta, info }) {
 }
 
 export default function Statistics() {
-  const { subjects, sessions } = useStudyData();
+  const { subjects: ownSubjects, sessions } = useStudyData();
+  const { theme } = useTheme();
+  const chartColors = useChartColors();
+  const subjects = useMemo(() => displaySubjects(ownSubjects, chartColors, theme, sessions), [ownSubjects, chartColors, theme, sessions]);
   const todayStr = localDateString();
   const [range, setRange] = useState('30d');
   const [selectedDay, setSelectedDay] = useState(todayStr);
@@ -1469,65 +1487,61 @@ export default function Statistics() {
     : `${rangeLabel} · ${startDate} → ${endDate}`;
 
   return (
-    <Container fluid className="sf-page">
-      <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
-        <div>
-          <h1 className="mb-1">Statistics</h1>
-          <p className="text-muted mb-0">{headerSub}</p>
+    <Container fluid className="sf-page sf-statistics-page">
+      <div className="sf-stats-head mb-4">
+        <div className="d-flex justify-content-between align-items-start flex-wrap gap-3">
+          <div>
+            <h1 className="mb-1">Statistics</h1>
+            <p className="text-muted mb-0">{headerSub}</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={chartColors === 'desk'}
+            className="sf-material-switch"
+            onClick={() => setChartColors(chartColors === 'desk' ? 'subject' : 'desk')}
+          >
+            <span className="sf-material-switch-track" aria-hidden="true"><span className="sf-material-switch-knob" /></span>
+            <span>Desk colours</span>
+          </button>
         </div>
-        <div className="d-flex align-items-center gap-2 flex-wrap">
+        <div className="sf-stats-range">
+          <RangeDial options={DIAL_OPTIONS} value={range} onChange={setRange} disabled={isEmpty} label="Statistics time range" />
           {isDay && (
             <Form.Control
               type="date"
-              size="sm"
               value={selectedDay}
               max={todayStr}
               onChange={e => {
                 const val = e.target.value;
                 if (val && val <= todayStr) setSelectedDay(val);
               }}
-              style={{ width: 160 }}
+              className="sf-stats-range-date"
               aria-label="Pick a day"
             />
           )}
           {isCustom && (
-            <>
+            <div className="sf-stats-range-custom">
               <Form.Control
                 type="date"
-                size="sm"
                 value={customStart}
                 max={customEnd || todayStr}
                 onChange={e => setCustomStart(e.target.value)}
-                style={{ width: 150 }}
+                className="sf-stats-range-date"
                 aria-label="Custom range start"
               />
-              <span className="text-muted small">→</span>
+              <span className="text-muted small">to</span>
               <Form.Control
                 type="date"
-                size="sm"
                 value={customEnd}
                 min={customStart || undefined}
                 max={todayStr}
                 onChange={e => setCustomEnd(e.target.value)}
-                style={{ width: 150 }}
+                className="sf-stats-range-date"
                 aria-label="Custom range end"
               />
-            </>
+            </div>
           )}
-          <Form.Select
-            size="sm"
-            value={range}
-            onChange={e => setRange(e.target.value)}
-            style={{ width: 180 }}
-            aria-label="Statistics time range"
-            disabled={isEmpty}
-          >
-            {RANGE_OPTIONS.map(o => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Form.Select>
         </div>
       </div>
 
@@ -1544,7 +1558,7 @@ export default function Statistics() {
           <Row className="g-3 mb-3">
             <Col md={3} sm={6}>
               <KpiCard
-                label={isDay ? 'Focus' : 'Total Time'}
+                label={isDay ? 'Focus' : 'Total time'}
                 value={`${totalHours}h`}
                 sub={
                   isDay
@@ -1574,7 +1588,7 @@ export default function Statistics() {
             </Col>
             <Col md={3} sm={6}>
               <KpiCard
-                label="Avg Focus"
+                label="Avg focus"
                 value={
                   totalSessions > 0 ? (
                     <>
@@ -1596,7 +1610,7 @@ export default function Statistics() {
             </Col>
             <Col md={3} sm={6}>
               <KpiCard
-                label="Avg Session"
+                label="Avg session"
                 value={totalSessions > 0 ? formatDurationMinutes(avgSessionMinutes) : '–'}
                 sub={
                   longestSession.minutes > 0
@@ -1623,7 +1637,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Deep Work Rate"
+                    label="Deep work rate"
                     value={`${deepRate}%`}
                     sub={
                       totalSessions > 0
@@ -1636,7 +1650,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Current Streak"
+                    label="Current streak"
                     value={`${streak} ${streak === 1 ? 'day' : 'days'}`}
                     sub={
                       longestStreak > 0
@@ -1648,7 +1662,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Peak Weekday"
+                    label="Peak weekday"
                     value={peak ? peak.label.slice(0, 3) : '–'}
                     sub={
                       peak
@@ -1663,7 +1677,7 @@ export default function Statistics() {
               <>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="vs Your Average"
+                    label="vs your average"
                     value={
                       last30AvgDailyMins > 0
                         ? `${Math.round(((totalMinutes - last30AvgDailyMins) / last30AvgDailyMins) * 100) >= 0 ? '+' : ''}${Math.round(((totalMinutes - last30AvgDailyMins) / last30AvgDailyMins) * 100)}%`
@@ -1679,7 +1693,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Deep Sessions"
+                    label="Deep sessions"
                     value={deepSessions}
                     sub={
                       totalSessions > 0
@@ -1691,7 +1705,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Current Streak"
+                    label="Current streak"
                     value={`${streak} ${streak === 1 ? 'day' : 'days'}`}
                     sub={
                       longestStreak > 0
@@ -1703,7 +1717,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Subjects Touched"
+                    label="Subjects touched"
                     value={breakdown.filter(b => b.count > 0).length}
                     sub={
                       breakdown.filter(b => b.count > 0).length > 0
@@ -1720,19 +1734,19 @@ export default function Statistics() {
           {/* Distribution row */}
           <Row className="g-3 mb-4">
             <Col lg={5}>
-              <Card className="h-100">
-                <Card.Header>Time Distribution</Card.Header>
+              <Card className="h-100 sf-stats-distribution">
+                <Card.Header>Time distribution</Card.Header>
                 <Card.Body className="d-flex flex-column align-items-center justify-content-center">
                   <DonutChart
                     items={donutItems}
-                    totalLabel="Total Hours"
+                    totalLabel="Total time"
                     totalValue={`${totalHours}h`}
                   />
                   <div className="sf-donut-legend mt-3">
                     {breakdown.length === 0 && (
                       <div className="text-muted small">No subjects yet.</div>
                     )}
-                    {breakdown.map(b => {
+                    {breakdown.filter(b => totalMinutes === 0 || b.minutes > 0).map(b => {
                       const pct =
                         totalMinutes > 0 ? Math.round((b.minutes / totalMinutes) * 100) : 0;
                       return (
@@ -1752,8 +1766,8 @@ export default function Statistics() {
             </Col>
 
             <Col lg={7}>
-              <Card className="h-100">
-                <Card.Header>Subject Breakdown</Card.Header>
+              <Card className="h-100 sf-stats-breakdown">
+                <Card.Header>Subject breakdown</Card.Header>
                 <Card.Body>
                   {breakdown.length === 0 && (
                     <div className="text-muted text-center py-3">No subjects yet.</div>
@@ -1763,19 +1777,19 @@ export default function Statistics() {
                       No time logged in this range.
                     </div>
                   )}
-                  {breakdown.map(b => {
+                  {breakdown.filter(b => totalMinutes === 0 || b.minutes > 0).map(b => {
                     const pct =
                       totalMinutes > 0 ? Math.round((b.minutes / totalMinutes) * 100) : 0;
                     return (
-                      <div key={b.id} className="mb-3">
-                        <div className="d-flex justify-content-between align-items-center mb-1">
-                          <div className="d-flex align-items-center gap-2">
+                      <div key={b.id} className="sf-breakdown-row mb-3">
+                        <div className="sf-breakdown-heading d-flex justify-content-between align-items-center mb-1">
+                          <div className="sf-breakdown-info d-flex align-items-center gap-2">
                             <span className="sf-subject-pill" style={{ '--pill': b.color }}>
                               <span className="sf-subject-pill-dot" />
                               {b.name}
                             </span>
                             <span className="text-muted small">
-                              · {b.count} {b.count === 1 ? 'session' : 'sessions'} · focus{' '}
+                              {b.count} {b.count === 1 ? 'session' : 'sessions'} · focus{' '}
                               {b.avgFocus}
                             </span>
                           </div>
@@ -1787,12 +1801,17 @@ export default function Statistics() {
                         <div className="progress" style={{ height: 8 }}>
                           <div
                             className="progress-bar"
-                            style={{ width: `${pct}%`, background: b.color }}
+                            style={{ width: `${pct}%`, '--progress-color': b.color }}
                           />
                         </div>
                       </div>
                     );
                   })}
+                  {totalMinutes > 0 && breakdown.some(b => b.minutes === 0) && (
+                    <p className="sf-breakdown-idle mb-0">
+                      No time this period: {breakdown.filter(b => b.minutes === 0).map(b => b.name).join(', ')}
+                    </p>
+                  )}
                 </Card.Body>
               </Card>
             </Col>
@@ -1980,7 +1999,7 @@ export default function Statistics() {
               gives a long-horizon view; click any cell to jump to that day. */}
           <Card>
             <Card.Header className="d-flex justify-content-between align-items-center">
-              <span>Activity Heatmap</span>
+              <span>Activity heatmap</span>
               <span className="small text-muted">
                 Last 52 weeks · click a day for detail, click the top of a column to inspect that week
               </span>

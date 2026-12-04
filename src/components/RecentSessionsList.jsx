@@ -1,7 +1,12 @@
 import { useState, useMemo } from 'react';
-import { Card, Form } from 'react-bootstrap';
+import { Card } from 'react-bootstrap';
 import CardExpand from './CardExpand';
+import RangeDial from './RangeDial';
+import { useTheme } from '../context/ThemeContext';
+import { displaySubjects, useChartColors } from '../utils/subjectColors';
 import { sessionMatchesSubject, localDateString, shiftDateStr } from '../utils/sessions';
+import { useLitCard } from '../hooks/useLitCard';
+import DeskScene from './DeskScene';
 
 function getSessionSeconds(session) {
   if (typeof session.durationSeconds === 'number') return session.durationSeconds;
@@ -20,13 +25,17 @@ function formatDuration(seconds) {
 }
 
 const RANGE_OPTIONS = [
-  { value: 'today', label: 'Today' },
-  { value: '7d', label: 'Last 7 days' },
-  { value: 'all', label: 'All time' },
+  { value: 'today', label: 'Today', short: 'Day' },
+  { value: '7d', label: '7 days', short: '7d' },
+  { value: 'all', label: 'All time', short: 'All' },
 ];
 
 export default function RecentSessionsList(props) {
-  const { sessions, subjects, selectedDate = localDateString() } = props;
+  const lit = useLitCard('recent');
+  const { sessions, selectedDate = localDateString() } = props;
+  const { theme } = useTheme();
+  const chartColors = useChartColors();
+  const subjects = useMemo(() => displaySubjects(props.subjects, chartColors, theme, sessions), [props.subjects, chartColors, theme, sessions]);
   const [range, setRange] = useState('7d');
 
   // Filter sessions by selected range. `today` matches the local YYYY-MM-DD;
@@ -45,29 +54,28 @@ export default function RecentSessionsList(props) {
   const visible = [...filtered].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id).slice(0, 8);
 
   return (
-    <Card className="sf-card-panel">
+    <Card className="sf-card-panel" {...lit}>
       <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span>Recent Sessions</span>
+        <span>Recent sessions</span>
         <div className="d-flex align-items-center gap-2">
-          <Form.Select
-            size="sm"
+          <RangeDial
+            compact
+            options={RANGE_OPTIONS.map(o => (o.value === 'today' && selectedDate !== localDateString() ? { ...o, label: 'Selected day' } : o))}
             value={range}
-            onChange={e => setRange(e.target.value)}
-            style={{ width: 150 }}
-            aria-label="Time range filter"
-          >
-            {RANGE_OPTIONS.map(o => (
-              <option key={o.value} value={o.value}>{o.value === 'today' && selectedDate !== localDateString() ? 'Selected day' : o.label}</option>
-            ))}
-          </Form.Select>
+            onChange={setRange}
+            label="Time range filter"
+          />
           <CardExpand to="/app/sessions" label="Open Sessions" />
         </div>
       </Card.Header>
       {visible.length === 0 ? (
         <Card.Body className="text-muted text-center py-4">
-          {sessions.length === 0
-            ? 'No sessions yet. Start the timer above!'
-            : 'No sessions in this range.'}
+          <DeskScene name="no-sessions-timer" />
+          <div>
+            {sessions.length === 0
+              ? 'No sessions yet. Start the timer to log your first one.'
+              : 'No sessions in this range.'}
+          </div>
         </Card.Body>
       ) : (
         <div className="list-group list-group-flush">

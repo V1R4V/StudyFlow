@@ -22,6 +22,7 @@ export function ThemeProvider({ children }) {
     root.setAttribute('data-theme', theme);
     // Bootstrap 5.3 dark mode
     root.setAttribute('data-bs-theme', theme);
+    root.style.backgroundColor = theme === 'dark' ? '#1b1a19' : '#f2f0ed';
     localStorage.setItem('studyflow-theme', theme);
   }, [theme]);
 

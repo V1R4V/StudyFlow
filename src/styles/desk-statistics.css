@@ -1,0 +1,57 @@
+/* Statistics: numerical instruments set into warm paper. */
+.sf-statistics-page .sf-card-kpi,
+.sf-statistics-page .sf-card-panel { border: 1px solid var(--desk-line); border-radius: 1.05rem; background: var(--desk-paper); box-shadow: var(--desk-sheet-shadow); }
+.sf-statistics-page .sf-card-kpi .card-body { position: relative; min-height: 9.5rem; padding: 1.15rem 1.2rem; }
+.sf-statistics-page .sf-stats-value { color: var(--desk-ink); font-family: var(--desk-font); font-size: clamp(1.75rem, 2.3vw, 2.25rem); font-weight: 600; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.sf-statistics-page .sf-section-label { color: var(--desk-muted); font-weight: 500; }
+.sf-statistics-page .sf-card-panel .card-header { background: transparent; border-bottom: 1px solid var(--desk-line); }
+.sf-statistics-page .sf-chart-wrap,
+.sf-statistics-page .sf-activity-scroll { border-radius: .85rem; background: var(--desk-well-bg); box-shadow: var(--desk-recess); }
+.sf-statistics-page .sf-weekday-track,
+.sf-statistics-page .progress { background: var(--desk-well-bg); box-shadow: var(--desk-recess); border-radius: 999px; }
+.sf-statistics-page .sf-weekday-fill,
+.sf-statistics-page .progress-bar { border-radius: inherit; box-shadow: inset 0 1px 1px rgba(255,255,255,.45); }
+.sf-statistics-page .sf-donut-empty { background: var(--desk-key-face); box-shadow: var(--desk-key-shadow); }
+.sf-statistics-page .sf-chart-tooltip { border: 1px solid var(--desk-line); border-radius: .7rem; background: var(--desk-paper); box-shadow: var(--desk-sheet-shadow-lift); color: var(--desk-ink); }
+@media (max-width: 575.98px) { .sf-statistics-page .sf-card-kpi .card-body { min-height: 8rem; padding: 1rem; } }
+
+/* Statistics instruments retain the student's subject colors as data. */
+.sf-stats-distribution .card-body { padding: 1.5rem; }
+.sf-donut-instrument {
+  display: block;
+  width: min(100%, 15rem);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 9px 10px rgba(var(--desk-shadow-rgb), .18));
+}
+.sf-donut-side { fill: var(--desk-skirt); }
+.sf-donut-rim { stroke: rgba(var(--desk-shadow-rgb), .12); stroke-width: 1; }
+.sf-donut-track-shadow { fill: none; stroke: rgba(var(--desk-shadow-rgb), .16); stroke-width: 24; }
+.sf-donut-segment { filter: drop-shadow(0 1px 1px rgba(40, 20, 10, .25)); }
+.sf-donut-face { stroke: rgba(var(--desk-shadow-rgb), .13); stroke-width: 1.5; }
+.sf-stats-distribution .sf-donut-legend { max-width: 19rem; gap: .35rem; padding: .75rem; border-radius: .85rem; background: var(--desk-well-bg); box-shadow: var(--desk-recess); }
+.sf-stats-distribution .sf-donut-legend-item { min-width: 0; min-height: 1.8rem; padding-inline: .25rem; }
+.sf-stats-distribution .sf-donut-legend-dot { width: .65rem; height: .65rem; box-shadow: inset 0 1px rgba(255,255,255,.45), 0 1px 3px rgba(0,0,0,.2); }
+.sf-stats-distribution .sf-donut-legend-name { overflow-wrap: anywhere; }
+.sf-stats-breakdown .card-body { padding-block: 1.1rem; }
+.sf-stats-breakdown .sf-breakdown-row { padding: .55rem .7rem .7rem; border-radius: .75rem; background: color-mix(in srgb, var(--desk-well-bg) 68%, transparent); }
+.sf-stats-breakdown .sf-breakdown-heading { gap: .75rem; }
+.sf-stats-breakdown .sf-breakdown-info { flex-wrap: wrap; min-width: 0; }
+.sf-stats-breakdown .sf-subject-pill { max-width: 100%; overflow-wrap: anywhere; }
+.sf-stats-breakdown .progress { height: .6rem !important; margin-top: .45rem; background: var(--desk-well-bg); box-shadow: var(--desk-recess); }
+.sf-app .sf-stats-breakdown .progress-bar { background: var(--progress-color) !important; box-shadow: inset 0 1px rgba(255,255,255,.45), inset 0 -2px rgba(0,0,0,.12); }
+.sf-statistics-page .sf-activity-scroll { padding: 1rem .75rem .65rem; }
+.sf-statistics-page .sf-activity-bar { border-radius: .3rem .3rem 0 0; background: linear-gradient(180deg, var(--desk-orange-2), var(--desk-orange)); box-shadow: inset 0 1px rgba(255,255,255,.48); }
+.sf-statistics-page .sf-weekday-fill { background: linear-gradient(180deg, var(--desk-orange-2), var(--desk-orange)); box-shadow: inset 0 1px rgba(255,255,255,.48); }
+@media (max-width: 575.98px) {
+  .sf-stats-breakdown .sf-breakdown-heading { align-items: flex-start !important; }
+  .sf-stats-breakdown .sf-breakdown-info { gap: .35rem !important; }
+  .sf-stats-breakdown .sf-breakdown-info .small { flex-basis: 100%; }
+  .sf-stats-breakdown .sf-breakdown-heading > .fw-semibold { white-space: nowrap; }
+  .sf-stats-distribution .sf-donut-legend { max-width: 100%; }
+}
+
+/* Chart colour switch: two keys in a recessed tray, same height as the range select. */
+
+.sf-stats-breakdown .card-body { display: flex; flex-direction: column; }
+.sf-stats-breakdown .sf-breakdown-idle { margin-top: auto; padding: 12px 2px 0; border-top: 1px solid var(--desk-line); color: var(--desk-muted); font-size: .8125rem; line-height: 1.5; }

@@ -28,6 +28,7 @@ import {
   IconAlert, IconCheck, IconPencil, IconRegenerate, IconStop, IconTerminal, IconUndo,
 } from '../components/ReminderIcons';
 import '../styles/agent.css';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 const SUGGESTIONS = [
   { title: 'Plan my day', hint: 'Hours per subject for today', text: 'Plan my day.' },
@@ -104,12 +105,13 @@ const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' };
 
 // A reminder's subject and priority as the same pills the Reminders page uses.
 function ReminderPills({ input, subjectOf }) {
+  const paint = useSubjectPaint();
   const subject = input.subject_id ? subjectOf(input.subject_id) : null;
   if (!subject && !PRIORITY_LABEL[input.priority]) return null;
   return (
     <span className="sf-rem-meta sf-item-pills">
       {subject && (
-        <span className="sf-rem-subject" style={{ '--subject': subject.color || 'var(--primary)' }}>
+        <span className="sf-rem-subject" style={{ '--subject': paint(subject) || 'var(--primary)' }}>
           <span className="sf-rem-dot" aria-hidden="true" />{subject.name}
         </span>
       )}

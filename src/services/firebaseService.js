@@ -18,6 +18,7 @@ import {
   onSnapshot,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { isSubjectIcon } from '../utils/subjectIcons';
 
 const LIMITS = {
   MAX_SUBJECTS: 50,
@@ -109,7 +110,9 @@ function normalizeSubject(raw) {
   const weeklyGoal = clampNumber(raw.weeklyGoal, 0, LIMITS.MAX_WEEKLY_GOAL, 0);
   const totalTimeSpent = clampNumber(raw.totalTimeSpent, 0, LIMITS.MAX_TOTAL_MINUTES, 0);
   const id = raw.id ?? Date.now();
-  return { id, name, color, dailyGoal, weeklyGoal, totalTimeSpent };
+  const subject = { id, name, color, dailyGoal, weeklyGoal, totalTimeSpent };
+  if (isSubjectIcon(raw.icon)) subject.icon = raw.icon;
+  return subject;
 }
 
 function normalizeSession(raw) {
@@ -159,6 +162,10 @@ function normalizeSubjectUpdates(updates) {
 
   if (Object.prototype.hasOwnProperty.call(updates, 'color')) {
     if (isHexColor(updates.color)) safe.color = updates.color;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(updates, 'icon')) {
+    if (isSubjectIcon(updates.icon)) safe.icon = updates.icon;
   }
 
   if (Object.prototype.hasOwnProperty.call(updates, 'dailyGoal')) {

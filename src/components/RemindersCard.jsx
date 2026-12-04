@@ -3,15 +3,17 @@ import { Card, Button } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
 import ReminderRow from './ReminderRow';
 import ReminderComposer from './ReminderComposer';
-import { IconBell } from './ReminderIcons';
 import { useReminders } from '../context/RemindersContext';
 import { useStudyData } from '../context/StudyDataContext';
 import { remindersForDate, subjectForReminder, dayLabel } from '../utils/reminders';
 import { localDateString } from '../utils/sessions';
+import { useLitCard } from '../hooks/useLitCard';
+import DeskScene from './DeskScene';
 
 const MAX_ROWS = 6;
 
 export default function RemindersCard({ selectedDate }) {
+  const lit = useLitCard('reminders');
   const { reminders, now, addReminder, toggleDone, notify } = useReminders();
   const [composerOpen, setComposerOpen] = useState(false);
   const { subjects } = useStudyData();
@@ -29,10 +31,10 @@ export default function RemindersCard({ selectedDate }) {
     : [overdue.length > 0 && `${overdue.length} overdue`, `${due.length} due ${dayText}`].filter(Boolean).join(' · ');
 
   return (
-    <Card className="h-100 sf-card-panel sf-rem-dash-card">
+    <Card className="h-100 sf-card-panel sf-rem-dash-card" {...lit}>
       <Card.Body className="sf-panel-body">
         <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-          <h2 className="h5 mb-0">{isToday ? "Today's Reminders" : 'Reminders'}</h2>
+          <h2 className="h5 mb-0">{isToday ? "Today's reminders" : 'Reminders'}</h2>
           <Button as={Link} to="/app/reminders" variant="link" size="sm" className="p-0 text-nowrap">View all</Button>
         </div>
         <small className="text-muted">{summary}</small>
@@ -62,7 +64,7 @@ export default function RemindersCard({ selectedDate }) {
         <div className="flex-grow-1 mt-2">
           {rows.length === 0 ? (
             <div className="sf-rem-empty sf-rem-empty-compact">
-              <span className="sf-rem-empty-icon"><IconBell size={20} /></span>
+              <DeskScene name="no-reminders-index-cards" />
               <p className="small text-muted mb-0">{isToday ? 'Clear runway. Add one above when something comes up.' : 'No reminders on this day.'}</p>
             </div>
           ) : rows.slice(0, MAX_ROWS).map(({ r, showDate }) => (

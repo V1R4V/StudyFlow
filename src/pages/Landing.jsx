@@ -1,17 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Container, Row, Col, Button } from 'react-bootstrap';
-import heroImg from '../assets/hero.png';
+import BrandMark from '../components/BrandMark';
+import DeskClock from '../components/DeskClock';
 
 /* ------------------------------------------------------------------ *
  * Icons — stroke style matches the rest of the app (Sidebar/Login).  *
  * ------------------------------------------------------------------ */
-const IconBrand = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden="true">
-    <path d="M12 1.5l2.6 8.4L23 12l-8.4 2.1L12 23l-2.1-8.9L1 12l8.9-2.1L12 1.5z" />
-  </svg>
-);
-
 const IconTimer = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
     <circle cx="12" cy="13" r="8" />
@@ -164,14 +159,14 @@ export default function Landing() {
   }, []);
 
   return (
-    <div className="sf-landing" data-theme="dark">
+    <div className="sf-landing">
       {/* ---------------------------------------------------------------- *
        * Top navigation                                                    *
        * ---------------------------------------------------------------- */}
       <header className={`sf-lnav${scrolled ? ' sf-lnav-scrolled' : ''}`}>
         <Container className="sf-lnav-inner">
           <Link to="/" className="sf-lnav-brand" aria-label="StudyFlow home">
-            <span className="sf-lnav-brand-icon" aria-hidden="true"><IconBrand /></span>
+            <BrandMark size={38} />
             <span className="sf-lnav-brand-name">StudyFlow</span>
           </Link>
 
@@ -220,20 +215,12 @@ export default function Landing() {
 
               <Col lg={6}>
                 <div className="sf-hero-art">
-                  <img src={heroImg} alt="" className="sf-hero-img" aria-hidden="true" />
-
-                  {/* Floating stat cards layered over the art */}
-                  <div className="sf-float-card sf-float-card-a">
-                    <div className="sf-float-label">This week</div>
-                    <div className="sf-float-value">18h 42m</div>
-                    <div className="sf-float-trend">▲ 12% vs last week</div>
-                  </div>
-                  <div className="sf-float-card sf-float-card-b">
-                    <div className="sf-float-streak"><IconFlame /></div>
-                    <div>
-                      <div className="sf-float-value sf-float-value-sm">12-day streak</div>
-                      <div className="sf-float-label">Keep it going</div>
-                    </div>
+                  <div className="sf-landing-clock" aria-hidden="true">
+                    <DeskClock progress={0.68} seconds={0}>
+                      <span className="sf-landing-clock-label">Focus session</span>
+                      <span className="sf-landing-clock-time">25:00</span>
+                      <span className="sf-landing-clock-caption">Ready when you are</span>
+                    </DeskClock>
                   </div>
                 </div>
               </Col>
@@ -462,7 +449,7 @@ export default function Landing() {
           <Row className="g-4">
             <Col md={4}>
               <Link to="/" className="sf-lnav-brand" aria-label="StudyFlow home">
-                <span className="sf-lnav-brand-icon" aria-hidden="true"><IconBrand /></span>
+                <BrandMark size={38} />
                 <span className="sf-lnav-brand-name">StudyFlow</span>
               </Link>
               <p className="sf-lfooter-tag">Your personal deep work engine.</p>

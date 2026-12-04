@@ -20,7 +20,7 @@ export default function SubjectManager() {
     setEditingId(null);
   }
   return (
-    <Container fluid className="sf-page">
+    <Container fluid className="sf-page sf-subjects-page">
       <div className="d-flex flex-wrap justify-content-between align-items-start mb-4 gap-3">
         <div>
           <h1 className="mb-1">Subjects</h1>

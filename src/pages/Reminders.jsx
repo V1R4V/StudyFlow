@@ -10,6 +10,7 @@ import { useReminders } from '../context/RemindersContext';
 import { useStudyData } from '../context/StudyDataContext';
 import { groupForView, matchesSearch, subjectForReminder, subjectRefId, dayLabel, formatTime, PRIORITY_OPTIONS } from '../utils/reminders';
 import { localDateString } from '../utils/sessions';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 const VIEWS = [
   { key: 'all', label: 'All' },
@@ -44,6 +45,7 @@ const isTyping = target => target?.closest?.('input, textarea, select, [contente
 // Linear-style filtering: one Filter button; each active filter becomes a
 // removable pill instead of a permanent wall of chips.
 function FilterMenu({ subjects, reminders, filters, onChange }) {
+  const paint = useSubjectPaint();
   const count = (filters.subjectId ? 1 : 0) + (filters.priority ? 1 : 0);
   const openFor = predicate => reminders.filter(predicate).length;
   return (
@@ -61,7 +63,7 @@ function FilterMenu({ subjects, reminders, filters, onChange }) {
               <button key={id} type="button" role="menuitemcheckbox" aria-checked={selected}
                 className={`sf-rem-option${selected ? ' is-selected' : ''}`}
                 onClick={() => onChange({ subjectId: selected ? null : id })}>
-                <span className="sf-rem-option-label"><span className="sf-rem-dot" style={{ background: subject.color }} aria-hidden="true" /> {subject.name}</span>
+                <span className="sf-rem-option-label"><span className="sf-rem-dot" style={{ background: paint(subject) }} aria-hidden="true" /> {subject.name}</span>
                 <span className="sf-rem-option-hint">{openFor(r => String(r.subjectId) === id) || ''}</span>
                 <span className="sf-rem-option-check" aria-hidden="true">{selected && <IconCheck size={12} />}</span>
               </button>
@@ -109,6 +111,7 @@ function FilterPill({ label, children, onRemove }) {
 }
 
 export default function Reminders() {
+  const paint = useSubjectPaint();
   const {
     reminders, completed, loading, now, addReminder, updateReminder, toggleDone, removeReminder,
     loadCompleted, completedLoaded, completedLoading, hasMoreCompleted, notify,
@@ -300,7 +303,7 @@ export default function Reminders() {
         <div className="sf-rem-filterbar">
           {filterSubject && (
             <FilterPill label="Subject" onRemove={() => setFilters(f => ({ ...f, subjectId: null }))}>
-              <span className="sf-rem-dot" style={{ background: filterSubject.color }} aria-hidden="true" /> {filterSubject.name}
+              <span className="sf-rem-dot" style={{ background: paint(filterSubject) }} aria-hidden="true" /> {filterSubject.name}
             </FilterPill>
           )}
           {filterPriority && (

@@ -11,6 +11,7 @@ import { db } from '../services/firebase';
 import CopyButton from '../components/CopyButton';
 import { IconCalendar, IconClock, IconList } from '../components/ReminderIcons';
 import '../styles/settings.css';
+import { previewSoundProfile, readSoundProfile, readTactileSound, setSoundProfile, setTactileSound } from '../utils/tactileSound';
 
 // Loaded only for admins.
 const InviteAdmin = lazy(() => import('../components/InviteAdmin'));
@@ -26,6 +27,9 @@ export default function Settings() {
   const { preference, timeZone, setPreference } = useTimeZone();
   const { theme, toggleTheme } = useTheme();
   const { isAdmin, user } = useAuthContext();
+  const [soundOn, setSoundOn] = useState(readTactileSound);
+  const [soundProfile, setSoundStyle] = useState(readSoundProfile);
+  const [soundError, setSoundError] = useState('');
   const [calendarOn, setCalendarOn] = useState(() => calendarConnected(user?.uid));
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarError, setCalendarError] = useState('');
@@ -54,6 +58,16 @@ export default function Settings() {
     if (!value) return;
     try { setPreference(value); setSaveError(''); }
     catch { setSaveError('This browser could not save your time zone. Allow site storage and try again.'); }
+  }
+  function changeSound(event) {
+    const enabled = event.currentTarget.checked;
+    try { setTactileSound(enabled); setSoundOn(enabled); setSoundError(''); }
+    catch { setSoundError('Could not save this preference. Allow site storage and try again.'); }
+  }
+  function changeSoundProfile(value) {
+    if (!value) return;
+    try { setSoundProfile(value); setSoundStyle(value); setSoundError(''); }
+    catch { setSoundError('Could not save this preference. Allow site storage and try again.'); }
   }
   return (
     <Container fluid className="py-4 sf-settings">
@@ -139,8 +153,25 @@ export default function Settings() {
             <SegmentedControl size="sm" aria-labelledby="set-theme" value={theme} onChange={value => { if (value !== theme) toggleTheme(); }}
               data={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
           </div>
+          <div className="sf-set-row">
+            <div className="sf-set-text">
+              <span id="set-sound" className="sf-set-name">Tactile sounds</span>
+              <span className="sf-set-desc">Quiet recorded keyboard-switch sounds with subtle variation for buttons and switches. Muted when your device requests reduced motion.</span>
+            </div>
+            <Switch className="sf-set-switch" checked={soundOn} onChange={changeSound} aria-labelledby="set-sound"
+              label={soundOn ? 'On' : 'Off'} labelPosition="left" />
+          </div>
+          <div className="sf-set-row">
+            <div className="sf-set-text"><span id="set-sound-style" className="sf-set-name">Switch sound</span><span className="sf-set-desc">Choose a softer or crisper feel.</span></div>
+            <div className="sf-sound-controls">
+              <Select aria-labelledby="set-sound-style" value={soundProfile} onChange={changeSoundProfile} allowDeselect={false} disabled={!soundOn}
+                data={[{ value: 'brown', label: 'Brown · tactile, thocky' }, { value: 'red', label: 'Red · smooth, linear' }, { value: 'clicky', label: 'Clicky · crisp click' }, { value: 'soft', label: 'Soft · dampened, muted' }]} />
+              <button type="button" data-no-tactile-sound className="btn btn-outline-secondary btn-sm" disabled={!soundOn} aria-label={`Play ${soundProfile} sound`} onClick={() => previewSoundProfile(soundProfile)}>Play sample</button>
+            </div>
+          </div>
+          {soundError && <p role="alert" className="sf-set-error">{soundError}</p>}
         </div>
-        <p className="sf-set-foot">Time zone and theme are saved in this browser.</p>
+        <p className="sf-set-foot">Time zone, theme and sound preferences are saved in this browser.</p>
       </section>
 
       {isAdmin && (

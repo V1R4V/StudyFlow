@@ -5,6 +5,8 @@ import { useTheme } from '../context/ThemeContext';
 import { useReminders } from '../context/RemindersContext';
 import { badgeCount } from '../utils/reminders';
 import { useAgentStatus } from '../hooks/useAgentStatus';
+import BrandMark from './BrandMark';
+import { GearIcon } from '@phosphor-icons/react';
 
 const IconDashboard = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -59,12 +61,6 @@ const IconAgent = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
     <path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6L10 2.5z" />
     <path d="M15.5 13.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" />
-  </svg>
-);
-
-const IconBrand = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="white" aria-hidden="true">
-    <path d="M12 1.5l2.6 8.4L23 12l-8.4 2.1L12 23l-2.1-8.9L1 12l8.9-2.1L12 1.5z" />
   </svg>
 );
 
@@ -187,9 +183,7 @@ export default function Sidebar() {
   return (
     <aside className="sf-sidebar">
       <Link to="/app" className="sf-brand" aria-label="StudyFlow home">
-        <div className="sf-brand-icon" aria-hidden="true">
-          <IconBrand />
-        </div>
+        <BrandMark size={36} />
         <div>
           <div className="sf-brand-name">StudyFlow</div>
           <div className="sf-brand-sub">Deep Work Engine</div>
@@ -235,7 +229,6 @@ export default function Sidebar() {
       </nav>
 
       <div className="sf-sidebar-footer">
-        <NavLink to="/app/settings" className="sf-navlink mb-2">Settings</NavLink>
         {user ? (
           <div className="sf-user-section">
             <div className="sf-user-avatar" aria-hidden="true">
@@ -246,6 +239,14 @@ export default function Sidebar() {
                 {user.displayName || user.email}
               </div>
             </div>
+            <NavLink
+              to="/app/settings"
+              className={({ isActive }) => `sf-icon-btn sf-settings-btn${isActive ? ' is-active' : ''}`}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <GearIcon size={18} />
+            </NavLink>
             <button
               onClick={toggleTheme}
               className="sf-icon-btn"
@@ -265,6 +266,14 @@ export default function Sidebar() {
           </div>
         ) : (
           <div className="sf-footer-guest">
+            <NavLink
+              to="/app/settings"
+              className={({ isActive }) => `sf-icon-btn sf-settings-btn${isActive ? ' is-active' : ''}`}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <GearIcon size={18} />
+            </NavLink>
             <button
               onClick={toggleTheme}
               className="sf-icon-btn"

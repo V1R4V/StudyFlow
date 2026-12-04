@@ -1,5 +1,6 @@
 import { Card } from 'react-bootstrap';
 import { scheduledFor, instanceStatus, isDone, weightFor, PRIORITY_LABELS } from '../utils/habits';
+import { useSubjectPaint } from '../hooks/useSubjectPaint';
 
 const STATUS_META = {
   done: { label: 'Done', className: 'sf-habit-status-done' },
@@ -8,6 +9,7 @@ const STATUS_META = {
 };
 
 export default function HabitChecklist({ habits, habitLogs, dateStr, todayStr, onToggle }) {
+  const paint = useSubjectPaint();
   const scheduled = scheduledFor(habits, dateStr).sort(
     (a, b) => weightFor(b.priority) - weightFor(a.priority)
   );
@@ -51,7 +53,7 @@ export default function HabitChecklist({ habits, habitLogs, dateStr, todayStr, o
                     )}
                   </button>
 
-                  <span className="sf-habit-dot" style={{ background: h.subjectColor }} aria-hidden="true" />
+                  <span className="sf-habit-dot" style={{ background: paint(h) }} aria-hidden="true" />
 
                   <div className="flex-grow-1 min-w-0">
                     <div className={`fw-semibold${done ? ' sf-habit-name-done' : ''}`}>{h.name}</div>
