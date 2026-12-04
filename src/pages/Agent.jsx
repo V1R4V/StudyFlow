@@ -15,7 +15,7 @@ import { arrangeChats, chatMatches, groupChats, movePinned, newChatId, relativeT
 import { saveChatMeta, saveChatOrder, watchChatMeta } from '../agent/chatMeta';
 import { MODEL_CHOICES, WORKER_VERSION, isAnsweredModel, modelLabel, requestedModel } from '../agent/model';
 import { calendarContext, createCalendarEvent, deleteCalendarEvent } from '../agent/calendarConnection';
-import { chatContext, dayTotals, formatCost, formatDuration, formatTokens, promptTokens, readUsage } from '../agent/usage';
+import { chatContext, contextParts, dayTotals, formatCost, formatDuration, formatTokens, promptTokens, readUsage } from '../agent/usage';
 import { explainJobError } from '../agent/jobStatus';
 import { localDateString } from '../utils/sessions';
 import { Link } from 'react-router-dom';
@@ -378,23 +378,85 @@ function UsageLine({ job }) {
   );
 }
 
-// How much of the model's context window this chat now fills.
+// How much of the model's context window this chat fills, and what fills it.
+// The button stays small in the chat bar; the panel holds the detail.
 function ContextMeter({ jobs }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = e => { if (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+  if (!jobs.length) return null;
   const ctx = chatContext(jobs);
-  if (!ctx) return null;
-  const high = ctx.share != null && ctx.share >= 0.75;
-  const title = ctx.window
-    ? `This chat sends ${ctx.used.toLocaleString()} of the model's ${ctx.window.toLocaleString()} tokens of context with each message.${high ? ' Start a new chat to keep replies fast.' : ''}`
-    : `This chat sends about ${ctx.used.toLocaleString()} tokens of context with each message.`;
+  const split = contextParts(jobs);
+  const high = ctx?.share != null && ctx.share >= 0.75;
+  const pct = share => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`;
+  const base = ctx ? (ctx.window || ctx.used) : 0;
   return (
-    <div className={`sf-context${high ? ' is-high' : ''}`} title={title}>
-      <span className="sf-context-label">Context</span>
-      {ctx.share != null && (
-        <span className="sf-context-bar" role="meter" aria-label="Context used" aria-valuemin={0} aria-valuemax={ctx.window} aria-valuenow={ctx.used}>
-          <span style={{ width: `${Math.max(3, ctx.share * 100)}%` }} />
-        </span>
+    <div className={`sf-context${high ? ' is-high' : ''}`} ref={ref}>
+      <button type="button" className="sf-context-btn" aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(v => !v)}>
+        <span className="sf-context-label">Context</span>
+        {ctx?.share != null && (
+          <span className="sf-context-bar" aria-hidden="true"><span style={{ transform: `scaleX(${Math.max(0.03, ctx.share)})` }} /></span>
+        )}
+        <span className="sf-context-num">{ctx ? (ctx.share != null ? pct(ctx.share) : formatTokens(ctx.used)) : '–'}</span>
+      </button>
+      {open && (
+        <div className="sf-context-panel" role="dialog" aria-label="Context used by this chat">
+          <p className="sf-context-panel-title">Context</p>
+          {!ctx ? (
+            <p className="sf-context-panel-note">Measured after the next reply. Replies from before today's update didn't record it.</p>
+          ) : (
+            <>
+              <div className="sf-context-total">
+                <span>{ctx.share != null ? `${pct(ctx.share)} used` : `${formatTokens(ctx.used)} tokens`}</span>
+                <span>{formatTokens(ctx.used)}{ctx.window ? ` / ${formatTokens(ctx.window)}` : ''}</span>
+              </div>
+              <div className="sf-context-stack" role="img" aria-label={`${formatTokens(ctx.used)} of ${ctx.window ? formatTokens(ctx.window) : 'an unknown number of'} tokens used`}>
+                {split?.rows.map(row => <span key={row.key} className={`is-${row.key}`} style={{ flexGrow: row.tokens / base }} />)}
+                {ctx.window > 0 && <span className="is-free" style={{ flexGrow: Math.max(0, ctx.window - ctx.used) / base }} />}
+              </div>
+              <ul className="sf-context-rows">
+                {split?.rows.map(row => (
+                  <li key={row.key}>
+                    <span className={`sf-context-swatch is-${row.key}`} aria-hidden="true" />
+                    <span className="sf-context-row-label">{row.label}</span>
+                    <span className="sf-context-row-num">{formatTokens(row.tokens)}</span>
+                    <span className="sf-context-row-pct">{pct(row.tokens / base)}</span>
+                  </li>
+                ))}
+                {ctx.window > 0 && (
+                  <li className="is-free-row">
+                    <span className="sf-context-swatch is-free" aria-hidden="true" />
+                    <span className="sf-context-row-label">Free</span>
+                    <span className="sf-context-row-num">{formatTokens(Math.max(0, ctx.window - ctx.used))}</span>
+                    <span className="sf-context-row-pct">{pct(Math.max(0, ctx.window - ctx.used) / base)}</span>
+                  </li>
+                )}
+              </ul>
+              <p className="sf-context-panel-note">
+                Every message sends all of this again.{high ? ' Start a new chat to keep replies fast.' : ''}
+                {split?.estimated ? ' The total is what the model reported; the split is estimated from each part\'s length.' : ''}
+              </p>
+            </>
+          )}
+        </div>
       )}
-      <span className="sf-context-num">{formatTokens(ctx.used)}{ctx.window ? ` / ${formatTokens(ctx.window)}` : ' tokens'}</span>
+    </div>
+  );
+}
+
+// Lines in the shape of a reply while it's on its way.
+function ReplySkeleton() {
+  return (
+    <div className="sf-skeleton" aria-hidden="true">
+      <span className="sf-skeleton-line is-w1" />
+      <span className="sf-skeleton-line is-w2" />
+      <span className="sf-skeleton-line is-w3" />
     </div>
   );
 }
@@ -852,7 +914,7 @@ function AgentChat({ user }) {
 
           <div className="sf-agent-scroll" ref={scroll.boxRef} onScroll={scroll.onScroll} role="log" aria-label="Conversation with the agent">
             <div className="sf-agent-thread" ref={scroll.innerRef}>
-              {!loaded && <div className="sf-wait" role="status"><ThinkingOrb state="working" size={20} /> Loading your chats…</div>}
+              {!loaded && <div role="status"><span className="visually-hidden">Loading your chats</span><ReplySkeleton /></div>}
               {loaded && ordered.length === 0 && (
                 <div className="sf-agent-empty">
                   <ThinkingOrb state="breathing" size={64} aria-label="Agent ready" />
@@ -914,6 +976,7 @@ function AgentChat({ user }) {
                         modelName={pickedLabelFor(job.model) || (job.model ? '' : pickedLabel)}
                         onStop={() => stop(job)} onWhy={() => setDiagnoseOpen(true)} />
                     )}
+                    {!isEditing && (job.status === 'processing' || (job.status === 'queued' && status.online)) && <ReplySkeleton />}
                     {!isEditing && job.status === 'cancelled' && (
                       <div className="sf-msg-stopped">
                         <span>You stopped this request.</span>

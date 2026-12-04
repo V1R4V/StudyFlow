@@ -74,3 +74,19 @@ export function buildPrompt({ message, history, snapshot }) {
   if (prompt.length > MAX_PROMPT_CHARS) throw new Error('Your data is too large for one request.');
   return prompt;
 }
+
+// Characters in each part of a built prompt, so the page can split the model's
+// reported prompt tokens by part. instructions is the system prompt sent beside it.
+export function promptParts(prompt) {
+  const doc = JSON.parse(prompt);
+  const { canvas, calendar, ...data } = doc.snapshot || {};
+  const size = value => (value == null ? 0 : JSON.stringify(value).length);
+  return {
+    instructions: SYSTEM_PROMPT.length,
+    data: size(data),
+    canvas: size(canvas),
+    calendar: size(calendar),
+    history: doc.earlier_turns?.length ? size(doc.earlier_turns) : 0,
+    message: String(doc.latest_message || '').length,
+  };
+}

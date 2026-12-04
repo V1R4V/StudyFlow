@@ -17,7 +17,7 @@ test('Codex uses a constrained non-interactive session and parses its proposal',
   assert.throws(() => parseCodexOutput('bad'), /unreadable/);
 });
 import { checkJob, checkOwnerUid, MAX_JOB_AGE_MS } from '../worker/guard.mjs';
-import { buildPrompt, historyFromJobs, MAX_PROMPT_CHARS, SYSTEM_PROMPT } from '../worker/prompt.mjs';
+import { buildPrompt, historyFromJobs, MAX_PROMPT_CHARS, promptParts, SYSTEM_PROMPT } from '../worker/prompt.mjs';
 import { buildSnapshot, todayIn } from '../src/agent/snapshot.js';
 
 function fakeSpawn({ stdout = '', stderr = '', code = 0, hang = false } = {}) {
@@ -190,4 +190,16 @@ test('today comes from the owner\'s time zone, with UTC for an unknown zone', ()
   const now = new Date('2026-12-03T03:00:00Z');
   assert.deepEqual(todayIn('America/Chicago', now), { today: '2026-12-02', timeZone: 'America/Chicago' });
   assert.deepEqual(todayIn('Mars/Base', now), { today: '2026-12-03', timeZone: 'UTC' });
+});
+
+test('promptParts measures each part of the built prompt', () => {
+  const snapshot = { today: '2026-12-03', subjects: [{ id: 's1', name: 'CS 571' }], canvas: { items: [{ title: 'HW 9' }] } };
+  const prompt = buildPrompt({ message: 'plan my week', history: [], snapshot });
+  const parts = promptParts(prompt);
+  assert.equal(parts.instructions, SYSTEM_PROMPT.length);
+  assert.equal(parts.message, 'plan my week'.length);
+  assert.equal(parts.canvas, JSON.stringify(snapshot.canvas).length);
+  assert.equal(parts.calendar, 0);
+  assert.equal(parts.history, 0);
+  assert.ok(parts.data > 0);
 });

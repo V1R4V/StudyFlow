@@ -13,7 +13,7 @@ import { hardenProposal } from '../src/agent/proposal.js';
 import { buildSnapshot, todayIn, SESSION_LOOKBACK_DAYS } from '../src/agent/snapshot.js';
 import { subjectKey } from '../src/utils/plan.js';
 import { shiftDateStr } from '../src/utils/sessions.js';
-import { buildPrompt, historyFromJobs } from './prompt.mjs';
+import { buildPrompt, historyFromJobs, promptParts } from './prompt.mjs';
 import { runClaude } from './claude.mjs';
 import { runCodex } from './codex.mjs';
 import { checkJob, checkOwnerUid } from './guard.mjs';
@@ -117,7 +117,7 @@ async function propose(ref, jobId, signal) {
   if (!draft.reply && draft.actions.length === 0) throw new Error('The model returned an empty answer. Try again.');
   const draftJson = JSON.stringify(draft);
   if (draftJson.length > AGENT_LIMITS.MAX_DRAFT_CHARS) throw new Error('The answer was too long. Ask for less at once.');
-  return { draftJson, count: draft.actions.length, dropped: draft.dropped, model, usage };
+  return { draftJson, count: draft.actions.length, dropped: draft.dropped, model, usage: usage && { ...usage, parts: promptParts(prompt) } };
 }
 
 let again = false;
