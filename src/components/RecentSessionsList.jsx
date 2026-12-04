@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import { displaySubjects, useChartColors } from '../utils/subjectColors';
 import { sessionMatchesSubject, localDateString, shiftDateStr } from '../utils/sessions';
 import { useLitCard } from '../hooks/useLitCard';
+import DeskScene from './DeskScene';
 
 function getSessionSeconds(session) {
   if (typeof session.durationSeconds === 'number') return session.durationSeconds;
@@ -69,9 +70,12 @@ export default function RecentSessionsList(props) {
       </Card.Header>
       {visible.length === 0 ? (
         <Card.Body className="text-muted text-center py-4">
-          {sessions.length === 0
-            ? 'No sessions yet. Start the timer above!'
-            : 'No sessions in this range.'}
+          <DeskScene name="no-sessions-timer" />
+          <div>
+            {sessions.length === 0
+              ? 'No sessions yet. Start the timer to log your first one.'
+              : 'No sessions in this range.'}
+          </div>
         </Card.Body>
       ) : (
         <div className="list-group list-group-flush">

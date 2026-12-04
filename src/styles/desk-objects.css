@@ -892,3 +892,18 @@ html body .sf-app .sf-dashboard-page .card[data-lit="true"]:not(.sf-card-kpi)::b
 }
 @keyframes sf-strip-lit { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) { html body .sf-app .sf-dashboard-page .card[data-lit="true"]::before { animation: none; } }
+
+/* Gemini desk art: subject marks are porcelain (or graphite) tiles, empty states are small light-only scenes. */
+.sf-subject-mark {
+  flex: none; display: grid; place-items: center; width: 56px; height: 56px; overflow: hidden;
+  border-radius: 16px; background: var(--desk-canvas);
+  box-shadow: 0 0 0 1px var(--desk-line), 0 3px 0 var(--mark-color), 0 8px 14px -8px rgba(0, 0, 0, .35);
+}
+.sf-subject-mark img { width: 100%; height: 100%; object-fit: cover; }
+@supports (corner-shape: squircle) { html body .sf-subject-mark { corner-shape: squircle; border-radius: 22px; } }
+.sf-desk-scene {
+  display: block; width: min(240px, 70%); height: auto; margin: 0 auto 8px; mix-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%);
+}
+.sf-rem-empty .sf-desk-scene { width: 132px; margin-bottom: 4px; }
+html[data-theme="dark"] .sf-desk-scene { display: none; }
