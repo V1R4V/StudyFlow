@@ -1,4 +1,15 @@
 /* Planner and reminders: a paper ledger with inset writing wells and raised keys. */
+.sf-subjects-page .sf-card-panel {
+  background: var(--desk-key-face);
+  box-shadow: var(--desk-sheet-shadow), inset 0 1px rgba(255,255,255,.14);
+  border-radius: 1.1rem;
+}
+.sf-subjects-page .sf-subject-icon {
+  border-radius: .8rem;
+  box-shadow: inset 0 1px rgba(255,255,255,.45), inset 0 -3px rgba(0,0,0,.14), 0 4px 9px -5px rgba(0,0,0,.4);
+}
+.sf-subjects-page .sf-subject-name { overflow-wrap: anywhere; }
+.sf-subjects-page .sf-card-panel .btn { min-height: 2.5rem; }
 .sf-command-page .sf-command-week {
   padding: 1rem 1.2rem;
   background: var(--desk-key-face);
@@ -19,7 +30,7 @@
 .sf-command-page .sf-plan-grid thead th { padding: .65rem .35rem; color: var(--desk-muted); font-size: .75rem; font-weight: 650; }
 .sf-command-page .sf-plan-day-head { text-align: center; border-radius: .75rem; }
 .sf-command-page .sf-plan-day-head.sf-plan-today {
-  color: white; background: var(--desk-orange-face); box-shadow: var(--desk-orange-shadow);
+  color: #321607; background: var(--desk-orange-face); box-shadow: var(--desk-orange-shadow);
 }
 .sf-command-page .sf-plan-subject-cell { padding: .85rem .6rem; color: var(--desk-ink); }
 .sf-command-page .sf-plan-cell {
@@ -38,7 +49,7 @@
 .sf-command-page .sf-plan-bar-fill { border-radius: inherit; box-shadow: inset 0 1px 1px rgba(255,255,255,.38); }
 .sf-reminders-page .sf-rem-views { padding: .3rem; border-radius: .85rem; background: var(--desk-well-bg); box-shadow: var(--desk-recess); gap: .25rem; }
 .sf-reminders-page .sf-rem-view { border: 0; border-radius: .6rem !important; min-height: 2.5rem; }
-.sf-reminders-page .sf-rem-view.btn-primary { color: #fff; background: var(--desk-orange-face); box-shadow: var(--desk-orange-shadow); }
+.sf-reminders-page .sf-rem-view.btn-primary { color: #321607; background: var(--desk-orange-face); box-shadow: var(--desk-orange-shadow); }
 .sf-reminders-page .sf-rem-view.btn-outline-primary { color: var(--desk-muted); background: transparent; }
 .sf-reminders-page .sf-rem-filter-btn,
 .sf-reminders-page .sf-rem-ghost-btn,
@@ -46,8 +57,32 @@
 .sf-reminders-page .sf-rem-search { background: var(--desk-well-bg); box-shadow: var(--desk-recess); border-radius: .75rem; }
 .sf-reminders-page .sf-rem-group { border-radius: 1rem; }
 .sf-reminders-page .sf-rem-panel { border-radius: 1rem; background: var(--desk-paper); box-shadow: var(--desk-sheet-shadow); }
+.sf-reminders-page .sf-rem-filter-btn,
+.sf-reminders-page .sf-rem-ghost-btn,
+.sf-reminders-page .sf-rem-example,
+.sf-reminders-page .sf-rem-view {
+  transition: transform 100ms ease, box-shadow 100ms ease, color 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.sf-reminders-page .sf-rem-filter-btn:active:not(:disabled),
+.sf-reminders-page .sf-rem-ghost-btn:active:not(:disabled),
+.sf-reminders-page .sf-rem-example:active:not(:disabled),
+.sf-reminders-page .sf-rem-view:active:not(:disabled) { transform: translateY(2px); box-shadow: var(--desk-key-shadow-down); }
+.sf-reminders-page .sf-rem-view.btn-primary:active:not(:disabled) { box-shadow: var(--desk-orange-shadow-down); }
+.sf-reminders-page .sf-rem-filter-btn:focus-visible,
+.sf-reminders-page .sf-rem-ghost-btn:focus-visible,
+.sf-reminders-page .sf-rem-example:focus-visible,
+.sf-reminders-page .sf-rem-view:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.sf-command-page .sf-plan-grid-wrap:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+.sf-reminders-page .sf-rem-menu { border: 1px solid var(--desk-line); background: var(--desk-paper); box-shadow: var(--desk-sheet-shadow-lift); overscroll-behavior: contain; }
+.sf-reminders-page .sf-rem-option.is-selected { background: color-mix(in srgb, var(--desk-orange) 14%, var(--desk-paper)); color: var(--desk-ink); }
 @media (max-width: 575.98px) {
   .sf-command-page .sf-command-week { padding: .8rem; }
   .sf-reminders-page .sf-rem-views { overflow-x: auto; max-width: 100%; }
 }
-@media (prefers-reduced-motion: reduce) { .sf-command-page .sf-plan-cell { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sf-command-page .sf-plan-cell, .sf-reminders-page .sf-rem-filter-btn, .sf-reminders-page .sf-rem-ghost-btn,
+  .sf-reminders-page .sf-rem-example, .sf-reminders-page .sf-rem-view { transition: none; }
+  .sf-reminders-page .sf-rem-filter-btn:active:not(:disabled), .sf-reminders-page .sf-rem-ghost-btn:active:not(:disabled),
+  .sf-reminders-page .sf-rem-example:active:not(:disabled), .sf-reminders-page .sf-rem-view:active:not(:disabled) { transform: none; }
+}
