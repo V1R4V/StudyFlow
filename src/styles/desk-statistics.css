@@ -53,4 +53,5 @@
 
 /* Chart colour switch: two keys in a recessed tray, same height as the range select. */
 
-.sf-stats-breakdown .sf-breakdown-idle { padding: 4px 2px 0; color: var(--desk-muted); font-size: .8125rem; line-height: 1.5; }
+.sf-stats-breakdown .card-body { display: flex; flex-direction: column; }
+.sf-stats-breakdown .sf-breakdown-idle { margin-top: auto; padding: 12px 2px 0; border-top: 1px solid var(--desk-line); color: var(--desk-muted); font-size: .8125rem; line-height: 1.5; }

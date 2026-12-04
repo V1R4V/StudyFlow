@@ -1297,4 +1297,3 @@ html body .sf-settings-btn { display: inline-flex; align-items: center; justify-
 html body .sf-settings-btn.is-active { color: #252525; background: var(--desk-orange-face); box-shadow: var(--desk-orange-shadow); }
 
 /* Rows with one tall object (the focus clock, the donut) let their neighbours keep their own height. */
-html body .sf-row-natural > [class*="col"] > .card { height: auto !important; }
