@@ -32,7 +32,7 @@ export default function RemindersCard({ selectedDate }) {
     <Card className="h-100 sf-card-panel sf-rem-dash-card">
       <Card.Body className="sf-panel-body">
         <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-          <h2 className="h5 mb-0">{isToday ? "Today's Reminders" : 'Reminders'}</h2>
+          <h2 className="h5 mb-0">{isToday ? "Today's reminders" : 'Reminders'}</h2>
           <Button as={Link} to="/app/reminders" variant="link" size="sm" className="p-0 text-nowrap">View all</Button>
         </div>
         <small className="text-muted">{summary}</small>

@@ -124,7 +124,7 @@ function PlannerView({ subjects, sessions, planEntries, upsertPlanEntry, updateS
       </div>
       <section id="weekly-planner" aria-labelledby="planner-title">
         <div className="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
-          <h2 className="h4 mb-0" id="planner-title">Weekly Planner</h2>
+          <h2 className="h4 mb-0" id="planner-title">Weekly planner</h2>
           <Button variant="outline-primary" size="sm" onClick={importLastWeek}
             disabled={importing || !previousHasPlan || !openSlots || Object.keys(drafts).length > 0}>
             {importing ? 'Importing…' : 'Import last week'}
@@ -227,7 +227,7 @@ export default function CommandCenter() {
   return (
     <Container fluid className="sf-page sf-command-page">
       <div className="sf-page-header d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
-        <div><div className="sf-section-label">COMMAND CENTER</div><h1 className="mb-1 mt-1">Goals & Planning</h1><p className="mb-0 text-muted">Set your targets, plan your time, and follow your progress.</p></div>
+        <div><h1 className="mb-1">Goals and planning</h1><p className="mb-0 text-muted">Set your targets, plan your time, and follow your progress.</p></div>
         <Button as={Link} to="/app/subjects" variant="outline-secondary" size="sm">Manage subjects</Button>
       </div>
       <PlannerView subjects={subjects} sessions={sessions} planEntries={planEntries} upsertPlanEntry={upsertPlanEntry} updateSubject={updateSubject} initialAnchor={initialAnchor} />

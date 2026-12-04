@@ -131,7 +131,7 @@ export function StatisticsSkeleton() {
 export function CommandCenterSkeleton() {
   return (
     <Loading label="Loading your plan" className="sf-page sf-command-page">
-      <Title text="Goals & Planning" />
+      <Title text="Goals and planning" />
       <Bone h="3rem" r="0.75rem" className="mb-4" />
       <BlockCard h="18rem" />
     </Loading>

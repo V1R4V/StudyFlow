@@ -706,7 +706,7 @@ export default function Sessions() {
       <Row className="g-3 mb-3">
         <Col md={3} sm={6}>
           <KpiCard
-            label="Sessions Today"
+            label="Sessions today"
             value={sessionStats.todayCount}
             unit={sessionStats.todayCount === 1 ? 'session' : 'sessions'}
             sub={
@@ -718,7 +718,7 @@ export default function Sessions() {
         </Col>
         <Col md={3} sm={6}>
           <KpiCard
-            label="Sessions This Week"
+            label="Sessions this week"
             value={sessionStats.thisWeek}
             unit={sessionStats.thisWeek === 1 ? 'session' : 'sessions'}
             sub={`vs ${sessionStats.lastWeek} by ${new Date(`${todayStr}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' })} last week`}
@@ -736,7 +736,7 @@ export default function Sessions() {
         </Col>
         <Col md={3} sm={6}>
           <KpiCard
-            label="Sessions / Active Day"
+            label="Sessions per active day"
             value={sessionStats.total > 0 ? sessionStats.avgPerActiveDay.toFixed(1) : '–'}
             unit="sessions"
             sub={
@@ -748,7 +748,7 @@ export default function Sessions() {
         </Col>
         <Col md={3} sm={6}>
           <KpiCard
-            label="Best Day"
+            label="Best day"
             value={sessionStats.bestCount > 0 ? sessionStats.bestCount : '–'}
             unit={sessionStats.bestCount === 1 ? 'session' : 'sessions'}
             sub={
@@ -766,7 +766,7 @@ export default function Sessions() {
 
       <Card>
         <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <h2 className="h6 mb-0 fw-semibold">Session History</h2>
+          <h2 className="h6 mb-0 fw-semibold">Session history</h2>
           {summary.count > 0 && (
             <span className="small text-muted">
               {summary.count} {summary.count === 1 ? 'session' : 'sessions'} ·{' '}

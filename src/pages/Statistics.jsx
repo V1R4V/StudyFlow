@@ -6,6 +6,8 @@ import { Link } from 'react-router-dom';
 import { Container, Row, Col, Card, Form, Button, ButtonGroup } from 'react-bootstrap';
 import HelpTip from '../components/HelpTip';
 import { useStudyData } from '../context/StudyDataContext';
+import { useTheme } from '../context/ThemeContext';
+import { displaySubjects, setChartColors, useChartColors } from '../utils/subjectColors';
 import {
   sessionMatchesSubject,
   getSessionMinutes,
@@ -1183,7 +1185,10 @@ function KpiCard({ label, value, sub, delta, info }) {
 }
 
 export default function Statistics() {
-  const { subjects, sessions } = useStudyData();
+  const { subjects: ownSubjects, sessions } = useStudyData();
+  const { theme } = useTheme();
+  const chartColors = useChartColors();
+  const subjects = useMemo(() => displaySubjects(ownSubjects, chartColors, theme), [ownSubjects, chartColors, theme]);
   const todayStr = localDateString();
   const [range, setRange] = useState('30d');
   const [selectedDay, setSelectedDay] = useState(todayStr);
@@ -1524,6 +1529,14 @@ export default function Statistics() {
               />
             </>
           )}
+          <div className="btn-group sf-color-switch" role="group" aria-label="Chart colours">
+            {[['desk', 'Desk colours'], ['subject', 'My colours']].map(([value, label]) => (
+              <Button key={value} size="sm" variant={chartColors === value ? 'primary' : 'light'}
+                aria-pressed={chartColors === value} onClick={() => setChartColors(value)}>
+                {label}
+              </Button>
+            ))}
+          </div>
           <Form.Select
             size="sm"
             value={range}
@@ -1554,7 +1567,7 @@ export default function Statistics() {
           <Row className="g-3 mb-3">
             <Col md={3} sm={6}>
               <KpiCard
-                label={isDay ? 'Focus' : 'Total Time'}
+                label={isDay ? 'Focus' : 'Total time'}
                 value={`${totalHours}h`}
                 sub={
                   isDay
@@ -1584,7 +1597,7 @@ export default function Statistics() {
             </Col>
             <Col md={3} sm={6}>
               <KpiCard
-                label="Avg Focus"
+                label="Avg focus"
                 value={
                   totalSessions > 0 ? (
                     <>
@@ -1606,7 +1619,7 @@ export default function Statistics() {
             </Col>
             <Col md={3} sm={6}>
               <KpiCard
-                label="Avg Session"
+                label="Avg session"
                 value={totalSessions > 0 ? formatDurationMinutes(avgSessionMinutes) : '–'}
                 sub={
                   longestSession.minutes > 0
@@ -1633,7 +1646,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Deep Work Rate"
+                    label="Deep work rate"
                     value={`${deepRate}%`}
                     sub={
                       totalSessions > 0
@@ -1646,7 +1659,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Current Streak"
+                    label="Current streak"
                     value={`${streak} ${streak === 1 ? 'day' : 'days'}`}
                     sub={
                       longestStreak > 0
@@ -1658,7 +1671,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Peak Weekday"
+                    label="Peak weekday"
                     value={peak ? peak.label.slice(0, 3) : '–'}
                     sub={
                       peak
@@ -1673,7 +1686,7 @@ export default function Statistics() {
               <>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="vs Your Average"
+                    label="vs your average"
                     value={
                       last30AvgDailyMins > 0
                         ? `${Math.round(((totalMinutes - last30AvgDailyMins) / last30AvgDailyMins) * 100) >= 0 ? '+' : ''}${Math.round(((totalMinutes - last30AvgDailyMins) / last30AvgDailyMins) * 100)}%`
@@ -1689,7 +1702,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Deep Sessions"
+                    label="Deep sessions"
                     value={deepSessions}
                     sub={
                       totalSessions > 0
@@ -1701,7 +1714,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Current Streak"
+                    label="Current streak"
                     value={`${streak} ${streak === 1 ? 'day' : 'days'}`}
                     sub={
                       longestStreak > 0
@@ -1713,7 +1726,7 @@ export default function Statistics() {
                 </Col>
                 <Col md={3} sm={6}>
                   <KpiCard
-                    label="Subjects Touched"
+                    label="Subjects touched"
                     value={breakdown.filter(b => b.count > 0).length}
                     sub={
                       breakdown.filter(b => b.count > 0).length > 0
@@ -1731,7 +1744,7 @@ export default function Statistics() {
           <Row className="g-3 mb-4">
             <Col lg={5}>
               <Card className="h-100 sf-stats-distribution">
-                <Card.Header>Time Distribution</Card.Header>
+                <Card.Header>Time distribution</Card.Header>
                 <Card.Body className="d-flex flex-column align-items-center justify-content-center">
                   <DonutChart
                     items={donutItems}
@@ -1763,7 +1776,7 @@ export default function Statistics() {
 
             <Col lg={7}>
               <Card className="h-100 sf-stats-breakdown">
-                <Card.Header>Subject Breakdown</Card.Header>
+                <Card.Header>Subject breakdown</Card.Header>
                 <Card.Body>
                   {breakdown.length === 0 && (
                     <div className="text-muted text-center py-3">No subjects yet.</div>
@@ -1990,7 +2003,7 @@ export default function Statistics() {
               gives a long-horizon view; click any cell to jump to that day. */}
           <Card>
             <Card.Header className="d-flex justify-content-between align-items-center">
-              <span>Activity Heatmap</span>
+              <span>Activity heatmap</span>
               <span className="small text-muted">
                 Last 52 weeks · click a day for detail, click the top of a column to inspect that week
               </span>

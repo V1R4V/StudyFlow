@@ -1,6 +1,8 @@
 import { useState, useMemo } from 'react';
 import { Card, Form } from 'react-bootstrap';
 import CardExpand from './CardExpand';
+import { useTheme } from '../context/ThemeContext';
+import { displaySubjects, useChartColors } from '../utils/subjectColors';
 import { sessionMatchesSubject, localDateString, shiftDateStr } from '../utils/sessions';
 
 function getSessionSeconds(session) {
@@ -26,7 +28,10 @@ const RANGE_OPTIONS = [
 ];
 
 export default function RecentSessionsList(props) {
-  const { sessions, subjects, selectedDate = localDateString() } = props;
+  const { sessions, selectedDate = localDateString() } = props;
+  const { theme } = useTheme();
+  const chartColors = useChartColors();
+  const subjects = useMemo(() => displaySubjects(props.subjects, chartColors, theme), [props.subjects, chartColors, theme]);
   const [range, setRange] = useState('7d');
 
   // Filter sessions by selected range. `today` matches the local YYYY-MM-DD;
@@ -47,7 +52,7 @@ export default function RecentSessionsList(props) {
   return (
     <Card className="sf-card-panel">
       <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span>Recent Sessions</span>
+        <span>Recent sessions</span>
         <div className="d-flex align-items-center gap-2">
           <Form.Select
             size="sm"

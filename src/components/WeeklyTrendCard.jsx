@@ -25,7 +25,7 @@ export default function WeeklyTrendCard({ weekly, selectedDate, onSelectDate }) 
     <Card className="h-100 sf-card-panel sf-weekly-trend">
       <Card.Body className="sf-panel-body">
         <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
-          <h2 className="h5 mb-0">Weekly Trend</h2>
+          <h2 className="h5 mb-0">Weekly trend</h2>
           <CardExpand to="/app/statistics" label="Open Statistics" />
         </div>
         <span className="text-muted small">{formatWeekRange(weekly.start)} · Sun–Sat</span>

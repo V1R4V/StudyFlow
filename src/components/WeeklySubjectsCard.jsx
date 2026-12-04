@@ -11,7 +11,7 @@ export default function WeeklySubjectsCard({ weekly }) {
       <Card.Body>
         <div className="d-flex justify-content-between align-items-start gap-3 mb-3">
           <div>
-            <h2 className="h5 mb-1">Weekly Subjects</h2>
+            <h2 className="h5 mb-1">Weekly subjects</h2>
             <span className="small text-muted">{formatWeekRange(weekly.start)} · Logged study counts automatically</span>
           </div>
           <Button as={Link} to="/app/command#weekly-planner" variant="link" size="sm" className="p-0 text-nowrap">Manage goals</Button>
