@@ -5,14 +5,15 @@ import { subjectMark } from './subjectMark.js';
 export const MARK_GROUPS = [
   ['Study and work', [['flashcards', 'Flash cards'], ['clipboard', 'Clipboard'], ['calendar', 'Calendar'], ['hourglass', 'Hourglass'],
     ['stopwatch', 'Stopwatch'], ['magnifier', 'Magnifier'], ['bulb', 'Light bulb'], ['headphones', 'Headphones'],
-    ['mic', 'Microphone'], ['briefcase', 'Briefcase']]],
+    ['mic', 'Microphone'], ['briefcase', 'Briefcase'], ['diploma', 'Diploma'], ['chess', 'Chess knight']]],
   ['Computing', [['code-keycap', 'Code keycap'], ['terminal', 'Terminal'], ['database', 'Database'], ['server', 'Server'],
     ['chip', 'Chip'], ['robot', 'Robot'], ['bug', 'Bug'], ['duck', 'Rubber duck'], ['lock', 'Lock'], ['router', 'Router'],
     ['usb', 'USB stick'], ['floppy', 'Floppy disk'], ['mouse', 'Mouse'], ['gears', 'Gears']]],
   ['Maths and science', [['ruler-chart', 'Ruler chart'], ['calculator', 'Calculator'], ['compass', 'Compass'],
-    ['flask', 'Flask'], ['microscope', 'Microscope'], ['molecule', 'Molecule']]],
+    ['abacus', 'Abacus'], ['flask', 'Flask'], ['microscope', 'Microscope'], ['molecule', 'Molecule'], ['dna', 'DNA'],
+    ['magnet', 'Magnet'], ['telescope', 'Telescope'], ['brain', 'Brain'], ['stethoscope', 'Stethoscope'], ['plant', 'Plant']]],
   ['Humanities and arts', [['book', 'Book'], ['pencil', 'Pencil'], ['globe', 'Globe'], ['scales', 'Scales'],
-    ['column', 'Column'], ['palette', 'Palette']]],
+    ['column', 'Column'], ['palette', 'Palette'], ['metronome', 'Metronome'], ['camera', 'Camera'], ['clapperboard', 'Clapperboard']]],
 ];
 
 export const DESK_MARKS = MARK_GROUPS.flatMap(([, marks]) => marks);

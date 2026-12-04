@@ -112,6 +112,7 @@ function normalizeSubject(raw) {
   const id = raw.id ?? Date.now();
   const subject = { id, name, color, dailyGoal, weeklyGoal, totalTimeSpent };
   if (isSubjectIcon(raw.icon)) subject.icon = raw.icon;
+  if (typeof raw.iconTint === 'boolean') subject.iconTint = raw.iconTint;
   return subject;
 }
 
@@ -167,6 +168,8 @@ function normalizeSubjectUpdates(updates) {
   if (Object.prototype.hasOwnProperty.call(updates, 'icon')) {
     if (isSubjectIcon(updates.icon)) safe.icon = updates.icon;
   }
+
+  if (typeof updates.iconTint === 'boolean') safe.iconTint = updates.iconTint;
 
   if (Object.prototype.hasOwnProperty.call(updates, 'dailyGoal')) {
     safe.dailyGoal = clampNumber(updates.dailyGoal, 0, LIMITS.MAX_DAILY_GOAL, 0);

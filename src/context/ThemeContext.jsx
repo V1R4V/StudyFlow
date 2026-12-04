@@ -23,6 +23,9 @@ export function ThemeProvider({ children }) {
     // Bootstrap 5.3 dark mode
     root.setAttribute('data-bs-theme', theme);
     root.style.backgroundColor = theme === 'dark' ? '#1b1a19' : '#f2f0ed';
+    // The tab icon follows the theme too: porcelain mark by day, graphite by night.
+    const icon = document.querySelector('link[rel~="icon"]');
+    if (icon) icon.href = theme === 'dark' ? '/favicon-dark.svg?v=desk2' : '/favicon.svg?v=desk2';
     localStorage.setItem('studyflow-theme', theme);
   }, [theme]);
 

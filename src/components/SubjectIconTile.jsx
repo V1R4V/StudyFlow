@@ -18,13 +18,13 @@ const GLYPHS = {
   mic: MicrophoneIcon, compass: CompassIcon,
 };
 
-// A subject's icon as a porcelain (graphite at night) tile, tinted with the subject's hue.
+// A subject's icon as a porcelain (graphite at night) tile, tinted with the subject's hue unless plain.
 // icon: { kind: 'mark' | 'glyph' | 'letter', key } from resolveSubjectIcon.
-export default function SubjectIconTile({ icon, color, size = 56 }) {
+export default function SubjectIconTile({ icon, color, size = 56, plain = false }) {
   const { theme } = useTheme();
   const Glyph = icon.kind === 'glyph' ? GLYPHS[icon.key] : null;
   return (
-    <span className={`sf-subject-mark is-${icon.kind}`} style={{ '--mark-color': color, '--mark-size': `${size}px` }} aria-hidden="true">
+    <span className={`sf-subject-mark is-${icon.kind}${plain ? ' is-plain' : ''}`} style={{ '--mark-color': color, '--mark-size': `${size}px` }} aria-hidden="true">
       {icon.kind === 'mark' && (
         <img src={`/desk/mark-${icon.key}-${theme === 'dark' ? 'dark' : 'light'}.webp`} alt="" width={size} height={size} loading="lazy" decoding="async" />
       )}

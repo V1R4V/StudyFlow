@@ -1,9 +1,18 @@
 import { useId } from 'react';
+import { useTheme } from '../context/ThemeContext';
+
+// Porcelain by day; by night a graphite tile with an ivory dial, like the night desk clock. The orange bezel never changes.
+const TONES = {
+  light: { skirt: '#CFC7BD', tile: ['#FFFFFF', '#ECE8E3'], rim: ['#FFFFFF', 0.9], face: ['#FFFFFF', '#F4F2EF', '#E4E0DA'] },
+  dark: { skirt: '#0C0B0A', tile: ['#403B37', '#2B2825'], rim: ['#FFF4E6', 0.12], face: ['#FBF6EF', '#EFE5D8', '#D3C4B2'] },
+};
 
 // StudyFlow's mark: a desk timer dial set in a raised porcelain tile. Anodised orange bezel, porcelain face with engraved ticks,
 // a 270° orange arc of focus and a graphite pip where it stopped. Redrawn from the 2026-12-04 Gemini icon.
-export default function BrandMark({ size = 36, className = '' }) {
+export default function BrandMark({ size = 36, className = '', tone }) {
   const id = useId().replace(/:/g, '');
+  const { theme } = useTheme();
+  const t = TONES[tone || theme] || TONES.light;
   return (
     <svg
       className={`sf-brand-mark ${className}`}
@@ -14,8 +23,8 @@ export default function BrandMark({ size = 36, className = '' }) {
     >
       <defs>
         <linearGradient id={`${id}-tile`} x1="0" y1="0" x2="0.4" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#ECE8E3" />
+          <stop offset="0" stopColor={t.tile[0]} />
+          <stop offset="1" stopColor={t.tile[1]} />
         </linearGradient>
         <linearGradient id={`${id}-bezel`} x1="0.15" y1="0" x2="0.85" y2="1">
           <stop offset="0" stopColor="#FFB46A" />
@@ -23,14 +32,14 @@ export default function BrandMark({ size = 36, className = '' }) {
           <stop offset="1" stopColor="#B84E08" />
         </linearGradient>
         <radialGradient id={`${id}-face`} cx="0.38" cy="0.3" r="0.8">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="0.7" stopColor="#F4F2EF" />
-          <stop offset="1" stopColor="#E4E0DA" />
+          <stop offset="0" stopColor={t.face[0]} />
+          <stop offset="0.7" stopColor={t.face[1]} />
+          <stop offset="1" stopColor={t.face[2]} />
         </radialGradient>
       </defs>
-      <rect x="0.5" y="1.6" width="39" height="38.2" rx="11" fill="#CFC7BD" />
+      <rect x="0.5" y="1.6" width="39" height="38.2" rx="11" fill={t.skirt} />
       <rect x="0.5" y="0.2" width="39" height="38.2" rx="11" fill={`url(#${id}-tile)`} />
-      <rect x="1" y="0.7" width="38" height="37.2" rx="10.5" fill="none" stroke="#FFFFFF" strokeOpacity="0.9" strokeWidth="0.8" />
+      <rect x="1" y="0.7" width="38" height="37.2" rx="10.5" fill="none" stroke={t.rim[0]} strokeOpacity={t.rim[1]} strokeWidth="0.8" />
       <g transform="translate(20 19.3) scale(0.74) translate(-20 -20)">
       <circle cx="20" cy="21.6" r="18.6" fill="#8F3A05" fillOpacity="0.3" />
       <circle cx="20" cy="20" r="18.6" fill={`url(#${id}-bezel)`} />
