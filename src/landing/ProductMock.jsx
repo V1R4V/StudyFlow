@@ -37,7 +37,8 @@ export default function ProductMock() {
   const ref = useRef(null);
   const total = 50 * 60;
   const left = useCountdown(ref, 47 * 60 + 12);
-  const frac = 1 - left / total;
+  // The ring shows time left, so it drains as the countdown runs.
+  const frac = left / total;
   const max = Math.max(...WEEK.map(w => w.h));
 
   return (

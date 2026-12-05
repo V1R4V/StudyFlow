@@ -31,7 +31,7 @@ vec2 map(vec3 p) {
   q.xz *= rot(uTime * 0.16 + uScroll * 2.2);
   q.xy *= rot(uTime * 0.07);
   float wob = sin(q.x * 2.6 + uTime * 0.9) * sin(q.y * 2.3 - uTime * 0.7) * sin(q.z * 2.9 + uTime * 0.5);
-  float core = length(q) - (1.0 + 0.075 * wob);
+  float core = length(q) - (1.0 + 0.05 * wob);
 
   vec3 r = p;
   r.yz *= rot(1.18 + uPointer.y * 0.18 - uScroll * 0.7);
@@ -81,7 +81,8 @@ void main() {
   vec3 ww = normalize(ta - ro);
   vec3 uu = normalize(cross(ww, vec3(0.0, 1.0, 0.0)));
   vec3 vv = cross(uu, ww);
-  vec3 rd = normalize(uv.x * uu + uv.y * vv + 1.7 * ww);
+  // A wide enough lens that the orbit ring never touches the canvas edge.
+  vec3 rd = normalize(uv.x * uu + uv.y * vv + 1.05 * ww);
 
   float t = 0.0;
   float glow = 0.0;
@@ -115,9 +116,14 @@ void main() {
       env(R).g,
       env(normalize(R - vec3(0.07, 0.02, 0.0))).b);
     if (hit.y < 0.5) {
-      vec3 base = vec3(0.98, 0.43, 0.08);
-      col = disp * mix(base, vec3(1.0, 0.88, 0.78), fres) + base * 0.06;
-      col += vec3(1.0, 0.5, 0.2) * pow(fres, 2.0) * 0.35;
+      vec3 base = vec3(0.98, 0.34, 0.045);
+      vec3 L = normalize(vec3(-0.55, 0.7, 0.6));
+      float diff = max(dot(n, L), 0.0);
+      float spec = pow(max(dot(R, L), 0.0), 24.0);
+      col = base * (0.1 + 0.6 * diff);
+      col += disp * mix(base * 0.8, vec3(1.0, 0.85, 0.72), fres) * 0.6;
+      col += vec3(1.0, 0.45, 0.15) * pow(fres, 2.0) * 0.7;
+      col += vec3(1.0, 0.9, 0.8) * spec * 1.2;
     } else if (hit.y < 1.5) {
       vec3 gold = vec3(1.0, 0.74, 0.5);
       col = disp * mix(gold, vec3(1.0), fres * 0.6) * 1.1;

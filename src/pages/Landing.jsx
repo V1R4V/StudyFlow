@@ -288,6 +288,10 @@ export default function Landing() {
               <div className="sfx-card-icon"><DownloadSimpleIcon size={22} /></div>
               <h3>Your data stays yours</h3>
               <p>Import and export every session as CSV, any time.</p>
+              <div className="sfx-csv" aria-hidden="true">
+                <div className="sfx-csv-name">sessions.csv</div>
+                <code><b>date,subject,minutes,focus</b><br />2026-12-01,Algorithms,50,5<br />2026-12-01,Economics,25,4<br />2026-12-02,Systems,45,5</code>
+              </div>
             </article>
           </div>
         </section>
