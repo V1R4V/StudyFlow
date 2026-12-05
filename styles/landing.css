@@ -283,9 +283,9 @@
 .sfx-mock-kicker { font: 500 0.72rem var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
 .sfx-mock-title { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.03em; margin-top: 4px; }
 .sfx-mock-chip { padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; color: var(--peach); background: rgba(249,115,22,.12); box-shadow: inset 0 0 0 1px rgba(249,115,22,.3); }
-.sfx-mock-grid { display: grid; grid-template-columns: 1.05fr 1fr; grid-template-rows: auto auto; gap: 16px; }
+.sfx-mock-grid { display: grid; grid-template-columns: 1.05fr 1fr; grid-template-rows: auto auto auto; gap: 16px; }
 .sfx-mock-card { border-radius: 16px; background: rgba(255, 240, 228, 0.025); box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(255,255,255,.03); padding: 18px; }
-.sfx-mock-timer { grid-row: span 2; position: relative; display: grid; place-items: center; min-height: 330px; background: radial-gradient(circle at 50% 45%, rgba(249,115,22,.12), transparent 60%), rgba(255,240,228,.025); }
+.sfx-mock-timer { grid-row: span 3; position: relative; display: grid; place-items: center; min-height: 330px; background: radial-gradient(circle at 50% 45%, rgba(249,115,22,.12), transparent 60%), rgba(255,240,228,.025); }
 .sfx-mock-ring { width: min(82%, 280px); }
 .sfx-mock-ring-track { fill: none; stroke: rgba(255,255,255,.06); stroke-width: 7; }
 .sfx-mock-ring-fill { fill: none; stroke: url(#sfxRingGrad); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset 1s linear; filter: drop-shadow(0 0 6px rgba(249,115,22,.6)); }
@@ -398,12 +398,12 @@
 .sfx-story-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .sfx-story-track { fill: none; stroke: rgba(255,255,255,.06); stroke-width: 10; }
 .sfx-story-fill { fill: none; stroke: url(#sfxStoryGrad); stroke-width: 10; stroke-linecap: round; stroke-dasharray: 628.3; stroke-dashoffset: calc(628.3 * (1 - var(--p, 0))); filter: drop-shadow(0 0 12px rgba(249,115,22,.55)); }
-.sfx-story-read { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0; transform: translateY(14px) scale(.96); transition: opacity .6s var(--ease), transform .6s var(--ease); }
+.sfx-story-read { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0; transform: translateY(-10px) scale(.96); filter: blur(6px); transition: opacity .18s ease-out, transform .18s ease-out, filter .18s ease-out; }
 .sfx-story-read strong { font: 500 clamp(3rem, 6vw, 4.6rem) var(--mono); letter-spacing: -0.05em; }
 .sfx-story-read span { font-size: 0.9rem; color: var(--text-3); }
 .sfx-story[data-step="0"] .sfx-story-read[data-for="0"],
 .sfx-story[data-step="1"] .sfx-story-read[data-for="1"],
-.sfx-story[data-step="2"] .sfx-story-read[data-for="2"] { opacity: 1; transform: none; }
+.sfx-story[data-step="2"] .sfx-story-read[data-for="2"] { opacity: 1; transform: none; filter: none; transition: opacity .45s var(--ease) .16s, transform .45s var(--ease) .16s, filter .45s var(--ease) .16s; }
 .sfx-story-copy { display: flex; flex-direction: column; gap: 1.4rem; }
 .sfx-steps { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .sfx-steps li { display: grid; grid-template-columns: 44px 1fr; gap: 1rem; padding: 1.15rem 1.2rem; border-radius: 18px; opacity: .38; transition: opacity .5s var(--ease), background .5s var(--ease), box-shadow .5s; }
@@ -431,9 +431,11 @@
     radial-gradient(circle at 50% 50%, rgba(249,115,22,.5), rgba(226,72,11,.22) 30%, rgba(13,11,10,0) 62%),
     conic-gradient(from 0deg, rgba(255,223,194,.0), rgba(255,156,66,.18), rgba(255,91,58,.12), rgba(255,223,194,.0));
   filter: blur(40px);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 30%, transparent 68%);
+          mask-image: radial-gradient(circle at 50% 50%, #000 30%, transparent 68%);
   animation: sfx-spin 26s linear infinite;
 }
-.sfx-final::before { content: ''; position: absolute; left: 50%; top: 58%; width: min(760px, 100vw); aspect-ratio: 4 / 1; transform: translate(-50%, 0) rotateX(70deg); border-radius: 50%; border: 1px solid rgba(255,196,150,.18); box-shadow: 0 0 60px rgba(249,115,22,.15); }
+.sfx-final::before { content: ''; position: absolute; left: 50%; bottom: 64px; width: min(760px, 100vw); aspect-ratio: 4 / 1; transform: translate(-50%, 0) rotateX(70deg); border-radius: 50%; border: 1px solid rgba(255,196,150,.18); box-shadow: 0 0 60px rgba(249,115,22,.15); }
 @keyframes sfx-spin { to { transform: translate(-50%, -38%) rotate(360deg); } }
 .sfx-final-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1.3rem; max-width: 760px; margin: 0 auto; }
 .sfx-final-inner .sfx-h2 { font-size: clamp(2.8rem, 6.4vw, 5.4rem); }
@@ -609,3 +611,10 @@
   .sfx-story-read[data-for="2"] { display: flex; opacity: 1; transform: none; }
   .sfx-story-fill { stroke-dashoffset: 0; }
 }
+
+/* CSV card file preview */
+.sfx-csv { margin-top: 22px; border-radius: 12px; background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.sfx-csv-name { padding: 8px 14px; font: 500 0.72rem var(--mono); color: var(--text-3); border-bottom: 1px solid var(--line); }
+.sfx-csv code { display: block; padding: 12px 14px; font: 400 0.76rem/1.7 var(--mono); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sfx-csv code b { color: var(--orange-2); font-weight: 500; }
+
