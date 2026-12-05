@@ -1,0 +1,937 @@
+:root {
+  /* Let the browser render native widgets (select popups, date pickers,
+     scrollbars) to match the active theme. */
+  color-scheme: light;
+
+  /* Primary Colors */
+  --primary: #3f51e8;
+  --primary-light: #6d7bff;
+  --primary-dark: #2734a3;
+  --lux-accent: #b9934a;
+
+  /* Background Colors */
+  --bg-light: #f6f7fb;
+  --bg-dark: #101322;
+  --bg-white: #ffffff;
+
+  /* Neutral Colors */
+  --text-dark: #101114;
+  --text-light: #6b7280;
+  --border-color: #e8e8ec;
+
+  /* Status Colors - bright variants are for graphics only (≥3:1) */
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #3b82f6;
+
+  /* AA-compliant text variants (≥4.5:1 on white) */
+  --success-text: #047857;
+  --warning-text: #b45309;
+  --danger-text: #b91c1c;
+  --info-text: #1d4ed8;
+  --muted-strong: #4b5563;
+
+  /* Spacing */
+  --spacing-xs: 0.25rem;
+  --spacing-sm: 0.5rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
+  --spacing-xl: 2rem;
+
+  /* Border Radius */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-full: 9999px;
+
+  /* Font Sizes */
+  --font-xs: 0.75rem;
+  --font-sm: 0.875rem;
+  --font-base: 1rem;
+  --font-lg: 1.125rem;
+  --font-xl: 1.25rem;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 16px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06), 0 8px 32px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08), 0 16px 48px rgba(0, 0, 0, 0.06);
+
+  /* Card system tokens (single style) */
+  --card-bg: rgba(255, 255, 255, 0.9);
+  --card-border: rgba(125, 135, 158, 0.2);
+  --card-border-strong: rgba(63, 81, 232, 0.38);
+  --card-shadow: 0 14px 34px rgba(22, 28, 45, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  --card-shadow-hover: 0 18px 42px rgba(22, 28, 45, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+  --card-highlight: linear-gradient(155deg, rgba(255, 255, 255, 0.68), rgba(255, 255, 255, 0.16) 58%, rgba(255, 255, 255, 0) 100%);
+  --card-kpi-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 244, 255, 0.94) 54%, rgba(250, 247, 241, 0.9) 100%);
+  --card-panel-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(249, 250, 253, 0.96) 100%);
+  --card-timer-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(239, 244, 255, 0.92) 100%);
+  --card-overview-bg: linear-gradient(135deg, rgba(63, 81, 232, 0.16) 0%, rgba(255, 255, 255, 0.72) 55%, rgba(20, 184, 166, 0.14) 100%);
+  --card-overview-border: rgba(63, 81, 232, 0.28);
+  --canvas-glow-1: rgba(63, 81, 232, 0.11);
+  --canvas-glow-2: rgba(20, 184, 166, 0.08);
+  --canvas-glow-3: rgba(185, 147, 74, 0.08);
+
+  /* Floating chart tooltip - inverted in dark mode so it pops on either bg. */
+  --tooltip-bg: #1f2937;
+  --tooltip-fg: #ffffff;
+
+  /* Interactive accent + surface tints. Defined per theme so hovers, focus
+     rings, and recessed surfaces read correctly in both modes instead of
+     baking in the light-mode blue (which all but vanishes on a dark canvas). */
+  --primary-tint: rgba(43, 74, 238, 0.06);
+  --primary-tint-strong: rgba(43, 74, 238, 0.1);
+  --danger-tint: rgba(239, 68, 68, 0.08);
+  --focus-ring: rgba(43, 74, 238, 0.2);
+  --row-hover: rgba(43, 74, 238, 0.04);
+  --scrollbar-thumb: var(--border-color);
+  --scrollbar-thumb-hover: #c5ccd6;
+
+  /* Break accent - teal, deliberately distinct from the blue study primary and
+     the green "success" so breaks read as their own separate track. */
+  --break-accent: #14b8a6;
+  --break-accent-text: #0f766e;
+  --break-tint: rgba(20, 184, 166, 0.14);
+
+  /* Habit grade heatmap - discrete red→green completion states. Pastel tiles
+     carry dark cell text in both themes. */
+  --grade-none: #eef0f3;
+  --grade-zero: #f3b4b4;
+  --grade-low: #f8cd95;
+  --grade-mid: #fce08a;
+  --grade-high: #a9e2c1;
+  --grade-full: #34d399;
+
+  /* Midnight-glass design tokens (shared by every page).
+     - tile-*   : the Hume-style icon chip — a subtly raised neutral glass tile
+                  (lighter than the card) carrying a crisp monoline glyph, with
+                  a faint accent-tinted border. High contrast, restrained, no
+                  candy gloss or rainbow. Light theme below; dark overrides it.
+     - card-edge: a fine gradient hairline for frosted-glass card edges. */
+  --tile-bg: linear-gradient(155deg, rgba(15, 23, 42, 0.05), rgba(15, 23, 42, 0.02));
+  --tile-border: color-mix(in srgb, var(--primary) 26%, transparent);
+  --tile-icon: #232733;
+  --tile-shadow: 0 1px 2px rgba(2, 6, 23, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  --card-edge: linear-gradient(150deg,
+    rgba(255, 255, 255, 0.9),
+    rgba(148, 163, 184, 0.16) 45%,
+    rgba(148, 163, 184, 0.05));
+  --card-edge-strong: linear-gradient(150deg,
+    color-mix(in srgb, var(--primary) 55%, transparent),
+    color-mix(in srgb, var(--primary) 12%, transparent) 55%,
+    transparent);
+}
+
+/* ==========================================================================
+   Dark mode overrides - applied via data-theme="dark" on <html>
+   ========================================================================== */
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Neutral graphite canvas - charcoal, not blue. Accent stays reserved. */
+  --bg-light: #08080a;
+  --bg-white: #141417;
+
+  --text-dark: #ededee;
+  --text-light: #8c8c93;
+  --border-color: rgba(255, 255, 255, 0.08);
+  --muted-strong: #a7a7ad;
+
+  --primary: #8c96ff;
+  --primary-light: #b2b9ff;
+  --primary-dark: #6875ff;
+  --lux-accent: #e0c071;
+
+  /* Hume-style icon tile: a raised neutral glass chip + crisp white glyph. */
+  --tile-bg: linear-gradient(155deg, rgba(255, 255, 255, 0.085), rgba(255, 255, 255, 0.03));
+  --tile-border: color-mix(in srgb, var(--primary) 30%, transparent);
+  --tile-icon: #f4f4f6;
+  --tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5), 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5), 0 8px 32px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.6), 0 16px 48px rgba(0, 0, 0, 0.55);
+
+  /* Frosted glass: translucent surfaces (blur applied in App.css) over the
+     midnight canvas, with a fine light edge instead of a heavy border. */
+  --card-bg: rgba(24, 25, 30, 0.72);
+  --card-border: rgba(255, 255, 255, 0.08);
+  --card-border-strong: rgba(124, 139, 255, 0.5);
+  --card-shadow: 0 14px 42px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --card-shadow-hover: 0 20px 56px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --card-highlight: linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0) 100%);
+  --card-kpi-bg: linear-gradient(155deg, rgba(34, 35, 42, 0.72) 0%, rgba(19, 20, 25, 0.76) 62%, rgba(16, 16, 19, 0.78) 100%);
+  --card-panel-bg: linear-gradient(180deg, rgba(28, 29, 34, 0.7) 0%, rgba(15, 16, 20, 0.78) 100%);
+  --card-timer-bg: linear-gradient(180deg, rgba(34, 35, 42, 0.72) 0%, rgba(15, 16, 20, 0.78) 100%);
+  --card-overview-bg: linear-gradient(135deg, rgba(124, 139, 255, 0.14) 0%, rgba(16, 16, 19, 0.72) 62%, rgba(124, 139, 255, 0.05) 100%);
+  --card-overview-border: rgba(124, 139, 255, 0.32);
+  --canvas-glow-1: rgba(124, 139, 255, 0.12);
+  --canvas-glow-2: rgba(45, 212, 191, 0.07);
+  --canvas-glow-3: rgba(224, 192, 113, 0.08);
+
+  /* Light pill on the dark canvas - readable and high-contrast. */
+  --tooltip-bg: #f3f4f6;
+  --tooltip-fg: #0e0e10;
+
+  /* Accent tints lean on the lighter dark-mode primary and a touch more
+     opacity so interactive surfaces stay visible against the dark canvas. */
+  --primary-tint: rgba(139, 152, 255, 0.12);
+  --primary-tint-strong: rgba(139, 152, 255, 0.18);
+  --danger-tint: rgba(239, 68, 68, 0.16);
+  --focus-ring: rgba(139, 152, 255, 0.3);
+  --row-hover: rgba(255, 255, 255, 0.04);
+  --scrollbar-thumb: #3a3a45;
+  --scrollbar-thumb-hover: #50505e;
+
+  /* Brighter teal so the break accent stays legible on the dark canvas. */
+  --break-accent: #2dd4bf;
+  --break-accent-text: #5eead4;
+  --break-tint: rgba(45, 212, 191, 0.16);
+
+  /* Slightly deeper grade tiles for the dark canvas; still pastel enough to
+     carry dark cell text. "None" becomes a faint dark tile. */
+  --grade-none: #24262f;
+  --grade-zero: #e09a9a;
+  --grade-low: #e6bd80;
+  --grade-mid: #efd479;
+  --grade-high: #93d8b2;
+  --grade-full: #34d399;
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+
+body {
+  background-color: var(--bg-light);
+  color: var(--text-dark);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "kern" 1, "liga" 1;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* ==========================================================================
+   App Shell (sidebar + main content)
+   ========================================================================== */
+
+.sf-app {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sf-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--bg-white) 94%, #fff 6%), color-mix(in srgb, var(--bg-white) 90%, var(--primary) 10%));
+  border-right: 1px solid var(--border-color);
+  box-shadow: 10px 0 34px rgba(15, 23, 42, 0.04);
+  padding: 1.75rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  z-index: 5;
+}
+
+.sf-main {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+.sf-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2.5rem 2rem;
+}
+
+@media (max-width: 767px) {
+  .sf-app { flex-direction: column; }
+  .sf-sidebar {
+    width: 100%;
+    height: auto;
+    position: static;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color);
+    padding: 1rem 1.25rem;
+  }
+  .sf-page { padding: 1.5rem 1rem; }
+}
+
+/* ==========================================================================
+   Sidebar Internals
+   ========================================================================== */
+
+.sf-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 2.25rem;
+  padding: 0 0.25rem;
+  text-decoration: none;
+  color: inherit;
+}
+
+.sf-brand-icon {
+  width: 38px;
+  height: 38px;
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--lux-accent) 82%, #fff 18%), var(--primary) 58%, var(--primary-dark));
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+  box-shadow:
+    0 12px 28px color-mix(in srgb, var(--primary) 24%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.sf-brand-name {
+  font-weight: 800;
+  font-size: 1rem;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--text-dark);
+}
+
+.sf-brand-sub {
+  color: var(--text-light);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-top: 1px;
+}
+
+.sf-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  flex: 1;
+}
+
+.sf-navlink {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-md);
+  color: var(--muted-strong);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.875rem;
+  border: 1px solid transparent;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  position: relative;
+}
+
+.sf-navlink:hover {
+  background: color-mix(in srgb, var(--primary-tint) 78%, var(--bg-white) 22%);
+  border-color: color-mix(in srgb, var(--primary) 16%, transparent);
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.sf-navlink-active {
+  background:
+    linear-gradient(150deg,
+      color-mix(in srgb, var(--primary) 22%, transparent),
+      color-mix(in srgb, var(--primary) 10%, transparent));
+  border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow:
+    0 6px 18px color-mix(in srgb, var(--primary) 22%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  padding: 0.625rem 0.75rem;
+}
+
+.sf-navlink-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  background: var(--primary);
+  border-radius: 0 3px 3px 0;
+  margin-left: calc(-0.75rem + 1px);
+  box-shadow: 0 0 12px var(--primary);
+}
+
+.sf-navlink-icon {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.7;
+  transition: opacity 0.12s ease;
+}
+
+.sf-navlink:hover .sf-navlink-icon,
+.sf-navlink-active .sf-navlink-icon {
+  opacity: 1;
+}
+
+.sf-sidebar-footer {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-color);
+}
+
+/* Footer layouts (signed-out & signed-in share alignment) */
+.sf-footer-guest,
+.sf-user-section {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* Generic icon button used in sidebar footer */
+.sf-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-strong);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.sf-icon-btn:hover {
+  background: var(--primary-tint);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.sf-icon-btn-danger:hover {
+  background: var(--danger-tint);
+  color: var(--danger-text);
+  border-color: var(--danger-text);
+}
+
+/* Theme toggle alias (used on Login page too) */
+.sf-theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+  color: var(--muted-strong);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  flex-shrink: 0;
+}
+
+.sf-theme-toggle:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+/* User avatar + email in sidebar footer */
+.sf-user-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.sf-user-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.sf-user-email {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Sign-in button - compact, fills remaining row space */
+.sf-signin-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.75rem;
+  background: var(--primary);
+  color: white;
+  border-radius: var(--radius-md);
+  font-size: 0.825rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.12s ease;
+}
+
+.sf-signin-btn:hover {
+  background: var(--primary-dark);
+  color: white;
+  text-decoration: none;
+}
+
+.sf-storage-card {
+  background: var(--bg-light);
+  border-radius: var(--radius-md);
+  padding: 0.75rem;
+}
+
+.sf-storage-label {
+  font-size: 0.7rem;
+  color: var(--primary);
+  letter-spacing: 0.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.sf-storage-sub {
+  font-size: 0.7rem;
+  color: var(--text-light);
+}
+
+/* ==========================================================================
+   Page headings
+   ========================================================================== */
+
+h1, .h1 {
+  font-weight: 800;
+  letter-spacing: 0;
+  color: var(--text-dark);
+}
+
+h2, .h2 {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+h3, h4, h5, h6 {
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+/* ==========================================================================
+   Timer
+   ========================================================================== */
+
+.sf-timer-display {
+  font-size: 4.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dark);
+}
+
+.sf-pill {
+  display: inline-block;
+  padding: 0.25rem 0.875rem;
+  background: var(--primary-tint-strong);
+  color: var(--primary);
+  font-size: 0.675rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 999px;
+}
+
+/* ==========================================================================
+   Stats Cards
+   ========================================================================== */
+
+.sf-stats-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sf-stats-value {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--text-dark);
+}
+
+/* ==========================================================================
+   Subject Icons
+   ========================================================================== */
+
+.sf-subject-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.sf-subject-icon-lg {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-lg);
+  font-size: 1.2rem;
+}
+
+/* ==========================================================================
+   Subject Form Color Picker
+   ========================================================================== */
+
+.sf-color-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-white);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.sf-color-dot:hover {
+  transform: scale(1.12);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+
+/* ==========================================================================
+   Weekly Overview Card
+   ========================================================================== */
+
+.sf-overview-card {
+  background: var(--card-overview-bg) !important;
+  border-color: var(--card-overview-border) !important;
+}
+
+.sf-overview-dot {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid white;
+}
+
+.sf-overview-dot-more {
+  background: var(--bg-light);
+  color: var(--text-light);
+  font-size: 0.7rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   Bootstrap overrides
+   ========================================================================== */
+
+.btn {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.btn-primary {
+  background-image: linear-gradient(150deg, var(--primary-light), var(--primary));
+  background-color: var(--primary);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 35%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: filter 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+.btn-primary:hover {
+  background-image: linear-gradient(150deg, var(--primary-light), var(--primary));
+  background-color: var(--primary);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--primary) 42%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+}
+
+.btn-primary:focus,
+.btn-primary:focus-visible {
+  background-image: linear-gradient(150deg, var(--primary-light), var(--primary));
+  background-color: var(--primary);
+  box-shadow: 0 0 0 0.25rem var(--focus-ring),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.btn-outline-primary {
+  border-radius: var(--radius-md);
+  border-color: var(--border-color);
+  color: var(--text-dark);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--primary-tint);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+a {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--primary-dark);
+  text-decoration: underline;
+}
+
+.form-control,
+.form-select {
+  border-radius: var(--radius-md);
+  border-color: var(--border-color);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.9rem;
+  padding: 0.5rem 0.875rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 0.2rem var(--focus-ring);
+}
+
+.card {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--bg-white);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-header {
+  background: var(--bg-white);
+  border-bottom: 1px solid var(--border-color);
+  font-weight: 700;
+  font-size: 0.875rem;
+  letter-spacing: 0;
+  padding: 1.125rem 1.5rem;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0 !important;
+}
+
+.card-body {
+  padding: 1.5rem;
+}
+
+/* Skip link for accessibility */
+.skip-link {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -120%);
+  background: var(--primary);
+  color: white;
+  padding: 0.65rem 0.95rem;
+  text-decoration: none;
+  font-weight: 700;
+  line-height: 1;
+  z-index: 2147483647;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  transition: transform 0.12s ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  color: white;
+  transform: translate(-50%, 0.75rem);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+#main-content {
+  scroll-margin-top: 5.5rem;
+}
+
+#main-content:focus {
+  outline: none;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Text muted refinement */
+.text-muted {
+  color: var(--text-light) !important;
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* Small text refinement */
+.small, small {
+  font-size: 0.8rem;
+}
+
+/* ==========================================================================
+   Liquid glass refresh
+   Late token layer for the authenticated app. The earlier palette remains as
+   fallback; these values make surfaces quieter, more tactile, and less bright.
+   ========================================================================== */
+
+:root {
+  --primary: #3b66f6;
+  --primary-light: #9ab0ff;
+  --primary-dark: #2846b8;
+  --lux-accent: #b58a45;
+
+  --bg-light: #eef4ff;
+  --bg-white: #ffffff;
+  --text-dark: #121722;
+  --text-light: #6f7a8e;
+  --muted-strong: #4d586d;
+  --border-color: rgba(30, 64, 175, 0.1);
+
+  --success: #2fa36a;
+  --warning: #c98724;
+  --danger: #cf4a4a;
+  --info: #3576d4;
+  --success-text: #167247;
+  --warning-text: #8f5c12;
+  --danger-text: #a93535;
+  --info-text: #2b5fad;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+
+  --glass-blur: 8px;
+  --glass-saturate: 145%;
+  --line-soft: rgba(47, 76, 150, 0.1);
+  --surface-quiet: rgba(245, 249, 255, 0.58);
+  --surface-raised: rgba(255, 255, 255, 0.76);
+  --control-bg: rgba(247, 250, 255, 0.64);
+  --control-border: rgba(59, 102, 246, 0.14);
+
+  --shadow-xs: 0 1px 2px rgba(28, 57, 130, 0.045);
+  --shadow-sm: 0 6px 18px rgba(28, 57, 130, 0.055), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --shadow-md: 0 12px 34px rgba(28, 57, 130, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --shadow-lg: 0 18px 52px rgba(28, 57, 130, 0.095), inset 0 1px 0 rgba(255, 255, 255, 0.84);
+
+  --card-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.78), rgba(236, 244, 255, 0.54));
+  --card-border: rgba(255, 255, 255, 0.64);
+  --card-border-strong: rgba(59, 102, 246, 0.34);
+  --card-shadow: 0 10px 28px rgba(28, 57, 130, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --card-shadow-hover: 0 12px 32px rgba(28, 57, 130, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.84);
+  --card-highlight: linear-gradient(160deg, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.16) 58%, rgba(255, 255, 255, 0) 100%);
+  --card-kpi-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.84), rgba(232, 241, 255, 0.62));
+  --card-panel-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.74), rgba(234, 242, 255, 0.58));
+  --card-timer-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(224, 237, 255, 0.62));
+  --card-overview-bg: linear-gradient(135deg, rgba(59, 102, 246, 0.14), rgba(255, 255, 255, 0.62) 52%, rgba(181, 138, 69, 0.12));
+  --card-overview-border: rgba(255, 255, 255, 0.62);
+  --canvas-glow-1: rgba(59, 102, 246, 0.14);
+  --canvas-glow-2: rgba(86, 132, 255, 0.08);
+  --canvas-glow-3: rgba(181, 138, 69, 0.06);
+
+  --tile-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.78), rgba(229, 239, 255, 0.44));
+  --tile-border: rgba(255, 255, 255, 0.64);
+  --tile-icon: #242933;
+  --tile-shadow: 0 8px 22px rgba(28, 57, 130, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.74);
+
+  --primary-tint: rgba(59, 102, 246, 0.09);
+  --primary-tint-strong: rgba(59, 102, 246, 0.15);
+  --danger-tint: rgba(207, 74, 74, 0.09);
+  --focus-ring: rgba(59, 102, 246, 0.2);
+  --row-hover: rgba(59, 102, 246, 0.055);
+}
+
+[data-theme="dark"] {
+  --bg-light: #070a14;
+  --bg-white: #101624;
+  --text-dark: #f2f5ff;
+  --text-light: #9aa7bf;
+  --muted-strong: #b7c1d4;
+  --border-color: rgba(145, 176, 255, 0.12);
+
+  --primary: #8cabff;
+  --primary-light: #c3d2ff;
+  --primary-dark: #668dff;
+  --lux-accent: #d7b46d;
+
+  --success-text: #7ed7a4;
+  --warning-text: #e6b86e;
+  --danger-text: #f09999;
+  --info-text: #a7bdff;
+
+  --line-soft: rgba(145, 176, 255, 0.11);
+  --surface-quiet: rgba(109, 139, 255, 0.07);
+  --surface-raised: rgba(122, 152, 255, 0.11);
+  --control-bg: rgba(112, 142, 255, 0.075);
+  --control-border: rgba(145, 176, 255, 0.16);
+
+  --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-md: 0 14px 42px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --shadow-lg: 0 22px 62px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.065);
+
+  --card-bg: linear-gradient(160deg, rgba(23, 30, 48, 0.76), rgba(9, 13, 24, 0.64));
+  --card-border: rgba(145, 176, 255, 0.12);
+  --card-border-strong: rgba(140, 171, 255, 0.5);
+  --card-shadow: 0 12px 36px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --card-shadow-hover: 0 14px 42px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.075);
+  --card-highlight: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.018) 58%, rgba(255, 255, 255, 0) 100%);
+  --card-kpi-bg: linear-gradient(160deg, rgba(25, 34, 56, 0.82), rgba(9, 14, 27, 0.68));
+  --card-panel-bg: linear-gradient(180deg, rgba(23, 31, 52, 0.78), rgba(8, 12, 23, 0.66));
+  --card-timer-bg: linear-gradient(180deg, rgba(28, 39, 66, 0.82), rgba(8, 13, 25, 0.68));
+  --card-overview-bg: linear-gradient(135deg, rgba(140, 171, 255, 0.17), rgba(9, 14, 27, 0.68) 58%, rgba(215, 180, 109, 0.1));
+  --card-overview-border: rgba(145, 176, 255, 0.13);
+  --canvas-glow-1: rgba(140, 171, 255, 0.16);
+  --canvas-glow-2: rgba(96, 132, 255, 0.09);
+  --canvas-glow-3: rgba(215, 180, 109, 0.08);
+
+  --tile-bg: linear-gradient(160deg, rgba(145, 176, 255, 0.14), rgba(255, 255, 255, 0.045));
+  --tile-border: rgba(145, 176, 255, 0.16);
+  --tile-icon: #f4f5f7;
+  --tile-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  --primary-tint: rgba(140, 171, 255, 0.14);
+  --primary-tint-strong: rgba(140, 171, 255, 0.22);
+  --danger-tint: rgba(240, 153, 153, 0.12);
+  --focus-ring: rgba(140, 171, 255, 0.32);
+  --row-hover: rgba(140, 171, 255, 0.06);
+}
