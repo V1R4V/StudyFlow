@@ -245,8 +245,8 @@
 .sfx-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1.1rem; margin-bottom: 4rem; }
 
 /* reveal on scroll (only hidden once JS is ready, so no-JS shows all) */
-.sfx.fx-ready [data-reveal] { opacity: 0; transform: translateY(34px) scale(0.985); filter: blur(6px); }
-.sfx.fx-ready [data-reveal].is-in { opacity: 1; transform: none; filter: none; transition: opacity 1s var(--ease), transform 1s var(--ease), filter 1s var(--ease); transition-delay: var(--d, 0ms); }
+.sfx.fx-ready [data-reveal] { opacity: 0; transform: translateY(28px) scale(0.985); filter: blur(4px); }
+.sfx.fx-ready [data-reveal].is-in { opacity: 1; transform: none; filter: none; transition: opacity .8s var(--ease), transform .8s var(--ease), filter .8s var(--ease); transition-delay: var(--d, 0ms); }
 
 /* ---------- product reveal ---------- */
 .sfx-product { padding-top: 120px; }
@@ -306,12 +306,12 @@
 .sfx-mock-bar { width: 100%; height: calc(var(--h) * var(--p, 1)); min-height: 4px; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg, rgba(255,156,66,.55), rgba(249,115,22,.18)); transition: height 0.2s linear; }
 .sfx-mock-barcol.is-peak .sfx-mock-bar { background: linear-gradient(180deg, #ffdfc2, #f97316); box-shadow: 0 0 18px rgba(249,115,22,.5); }
 .sfx-mock-subjects { grid-column: 2; display: flex; flex-direction: column; gap: 11px; }
-.sfx-mock-subject { display: grid; grid-template-columns: 10px 1fr 1.1fr auto; align-items: center; gap: 10px; font-size: 0.8rem; }
+.sfx-mock-subject { display: grid; grid-template-columns: 10px 1fr 1.1fr 3.6em; align-items: center; gap: 10px; font-size: 0.8rem; }
 .sfx-mock-dot { width: 9px; height: 9px; border-radius: 3px; }
 .sfx-mock-sname { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sfx-mock-track { height: 6px; border-radius: 6px; background: rgba(255,255,255,.06); overflow: hidden; }
 .sfx-mock-track span { display: block; height: 100%; border-radius: inherit; }
-.sfx-mock-hours { font: 500 0.72rem var(--mono); color: var(--text-3); }
+.sfx-mock-hours { font: 500 0.72rem var(--mono); color: var(--text-3); text-align: right; white-space: nowrap; }
 .sfx-caption { margin-top: 1.6rem; text-align: center; font-size: 0.82rem; color: var(--text-3); }
 
 /* ---------- bento ---------- */
@@ -330,7 +330,7 @@
   transform: perspective(1000px) rotateX(var(--rx)) rotateY(var(--ry));
   transition: transform 0.5s var(--ease), box-shadow 0.4s;
 }
-.sfx.fx-ready .sfx-card[data-reveal].is-in { transform: perspective(1000px) rotateX(var(--rx)) rotateY(var(--ry)); transition: opacity 1s var(--ease), transform 0.5s var(--ease), filter 1s var(--ease), box-shadow .4s; transition-delay: var(--d, 0ms), 0ms, var(--d, 0ms), 0ms; }
+.sfx.fx-ready .sfx-card[data-reveal].is-in { transform: perspective(1000px) rotateX(var(--rx)) rotateY(var(--ry)); transition: opacity .8s var(--ease), transform 0.5s var(--ease), filter .8s var(--ease), box-shadow .4s; transition-delay: var(--d, 0ms), 0ms, var(--d, 0ms), 0ms; }
 .sfx-card:hover { box-shadow: inset 0 0 0 1px rgba(255, 196, 150, 0.16), inset 0 1px 0 rgba(255,255,255,.07), 0 40px 80px -40px rgba(0,0,0,.95); }
 .sfx-card-spot { position: absolute; inset: 0; z-index: -1; opacity: 0; transition: opacity 0.4s; background: radial-gradient(420px circle at var(--mx) var(--my), rgba(249,115,22,.14), transparent 60%); }
 .sfx-card:hover .sfx-card-spot { opacity: 1; }
