@@ -191,11 +191,11 @@
 
 .sfx-hero-stage { position: relative; aspect-ratio: 1; width: 100%; max-width: 640px; justify-self: center; }
 .sfx-orb { position: absolute; inset: 0; }
-.sfx-hero-orb { inset: -12%; }
+.sfx-hero-orb { inset: -18%; }
 .sfx-orb-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.2s var(--ease); }
 .sfx-orb.is-live .sfx-orb-canvas { opacity: 1; }
 .sfx-orb-fallback {
-  position: absolute; inset: 22%; border-radius: 50%;
+  position: absolute; left: 50%; top: 50%; width: min(56%, 52vh); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
   background:
     radial-gradient(circle at 34% 28%, #fff1e2 0%, #ffb46a 14%, #f97316 38%, #a43507 72%, #3a1203 100%);
   box-shadow: 0 0 120px 20px rgba(249, 115, 22, 0.35), inset -20px -30px 60px rgba(60, 15, 0, 0.6);
