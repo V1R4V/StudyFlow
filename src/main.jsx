@@ -34,7 +34,6 @@ import './styles/desk-sessions.css'
 import './styles/desk-statistics.css'
 import './styles/desk-planning.css'
 import './styles/desk-agent-settings.css'
-import './styles/desk-public.css'
 import App from './App.jsx'
 
 createRoot(document.getElementById('root')).render(

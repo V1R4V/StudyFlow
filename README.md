@@ -73,7 +73,7 @@ StudyFlow looks like a physical study desk: porcelain and graphite surfaces, one
 
 | What | Where | Notes |
 |---|---|---|
-| Logo | `src/components/BrandMark.jsx`, `public/favicon.svg`, `public/favicon-dark.svg` | Porcelain tile holding an orange dial; at night a graphite tile with an ivory dial. Used in the sidebar, sign-in, invite and landing pages (the landing page is always light). The browser tab icon switches with the theme too. |
+| Logo | `src/components/BrandMark.jsx`, `public/favicon.svg`, `public/favicon-dark.svg` | Porcelain tile holding an orange dial; at night a graphite tile with an ivory dial. Used in the sidebar, sign-in, invite and landing pages (the landing, sign-in and invite pages use their own dark "ember" look from `src/styles/landing.css`). The browser tab icon switches with the theme too. |
 | Subject marks | `public/desk/mark-*-{light,dark}.webp` | 48 rendered desk objects, 192px, a light and a dark version each, grouped in the picker as study and work, computing, maths and science, and humanities and arts. |
 | Engraved glyphs | `src/components/SubjectIconTile.jsx` | 32 Phosphor duotone icons grouped by field of study (computing, maths and data, sciences, humanities and languages, arts and media, career and life). |
 | Empty states | `public/desk/empty-*.webp` | Timer (no sessions), index cards (no reminders), keycap (404). Light mode only. |

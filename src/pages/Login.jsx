@@ -1,42 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Container, Card, Form, Button, Alert, Tab, Tabs } from 'react-bootstrap';
 import { useAuthContext } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
-import BrandMark from '../components/BrandMark';
 import { pendingInviteCode } from '../invites/pending';
 import { validatePassword } from '../utils/validations';
+import AuthShell from '../landing/AuthShell';
+import { CheckDot, EyeIcon, GoogleG } from '../landing/authIcons';
 
-const IconSun = () => (
-  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="10" cy="10" r="4" />
-    <path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.22 4.22l1.42 1.42M14.36 14.36l1.42 1.42M4.22 15.78l1.42-1.42M14.36 5.64l1.42-1.42" />
-  </svg>
-);
-
-const IconMoon = () => (
-  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M17.5 11.5A7.5 7.5 0 0 1 8.5 2.5a7.5 7.5 0 1 0 9 9z" />
-  </svg>
-);
-
+// Sign in / create account. Same auth calls as before the Dec 2026 rebuild;
+// only the presentation changed. Google comes first because it's one tap.
 export default function Login() {
   const { signInWithGoogle, signInWithEmail, signUpWithEmail, clearNotice } = useAuthContext();
   // A code saved on the invite screen is redeemed as soon as they sign in.
   const hasCode = !!pendingInviteCode();
-  const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const [tab, setTab] = useState('signin');
+  // Someone arriving with a fresh invite code is most likely new.
+  const [tab, setTab] = useState(hasCode ? 'signup' : 'signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const prev = document.title;
+    document.title = 'Sign in · StudyFlow';
+    return () => { document.title = prev; };
+  }, []);
 
   // Live password strength, only meaningful on the signup tab. The signin tab
   // never gates on strength — that password already exists.
   const pwCheck = validatePassword(password);
   const showPwMeter = tab === 'signup' && password.length > 0;
+  const isSignup = tab === 'signup';
 
   function friendlyError(err) {
     if (err.code === 'auth/configuration-not-found') {
@@ -46,7 +42,7 @@ export default function Login() {
       return 'Invalid email or password.';
     }
     if (err.code === 'auth/email-already-in-use') {
-      return 'An account with this email already exists.';
+      return 'An account with this email already exists. Try signing in instead.';
     }
     if (err.code === 'auth/weak-password') {
       return 'Password must be at least 6 characters.';
@@ -94,166 +90,135 @@ export default function Login() {
     }
   }
 
+  function pickTab(next) {
+    setTab(next);
+    setError('');
+  }
+
+  function onTabKey(e) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      const next = tab === 'signin' ? 'signup' : 'signin';
+      pickTab(next);
+      document.getElementById(`auth-tab-${next}`)?.focus();
+    }
+  }
+
   return (
-    <main id="main-content" className="sf-login-bg" tabIndex={-1}>
-      {/* Theme toggle, fixed top-right corner of viewport */}
-      <button
-        onClick={toggleTheme}
-        className="sf-theme-toggle sf-theme-toggle-fixed"
-        aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-      >
-        {theme === 'dark' ? <IconSun /> : <IconMoon />}
+    <AuthShell>
+      <div className="sfx-auth-head">
+        <h1 className="sfx-auth-title">{isSignup ? 'Create your account' : 'Welcome back'}</h1>
+        <p className="sfx-auth-sub">
+          {isSignup ? 'One account for your timer, goals and history.' : 'Sign in to pick up where you left off.'}
+        </p>
+      </div>
+
+      {hasCode ? (
+        <div className="sfx-note sfx-note-ok">
+          <CheckDot />
+          <span>Your invite code is saved. Sign in or create an account to join.</span>
+        </div>
+      ) : (
+        <div className="sfx-note">
+          <span>New here? StudyFlow is invite-only. <Link to="/invite">Enter your invite code</Link> first.</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="sfx-alert" role="alert">
+          <span>{error}</span>
+          <button type="button" className="sfx-alert-x" onClick={() => setError('')} aria-label="Dismiss">×</button>
+        </div>
+      )}
+
+      <button type="button" className="sfx-google" onClick={handleGoogle} disabled={loading}>
+        <GoogleG />
+        Continue with Google
       </button>
 
-      <Container className="d-flex align-items-center justify-content-center" style={{ minHeight: '100vh' }}>
-        <div style={{ width: '100%', maxWidth: 420 }}>
-          {/* Brand header */}
-          <div className="text-center mb-4">
-            <BrandMark size={56} className="d-block mx-auto mb-3" />
-            <h1 className="h3 fw-bold mb-1">StudyFlow</h1>
-            <p className="text-muted mb-0">Your personal deep work engine</p>
-          </div>
+      <div className="sfx-or"><span>or use email</span></div>
 
-          <Card className="shadow-sm">
-            <Card.Body className="p-4">
-              {hasCode ? (
-                <Alert variant="success" className="small">
-                  Your invite code is saved. Sign in or create an account to join.
-                </Alert>
-              ) : (
-                <p className="small text-muted mb-3">
-                  StudyFlow is invite-only. New here? <Link to="/invite">Enter your invite code</Link> first.
-                </p>
-              )}
-              {error && (
-                <Alert variant="danger" onClose={() => setError('')} dismissible>
-                  {error}
-                </Alert>
-              )}
+      <div className="sfx-seg" role="tablist" aria-label="Email sign-in" data-pos={tab}>
+        <span className="sfx-seg-thumb" aria-hidden="true" />
+        <button
+          type="button" role="tab" id="auth-tab-signin"
+          aria-selected={!isSignup} aria-controls="auth-email-panel" tabIndex={isSignup ? -1 : 0}
+          onClick={() => pickTab('signin')} onKeyDown={onTabKey}
+        >
+          Sign in
+        </button>
+        <button
+          type="button" role="tab" id="auth-tab-signup"
+          aria-selected={isSignup} aria-controls="auth-email-panel" tabIndex={isSignup ? 0 : -1}
+          onClick={() => pickTab('signup')} onKeyDown={onTabKey}
+        >
+          Create account
+        </button>
+      </div>
 
-              {/* Google sign-in */}
-              <Button
-                variant="outline-secondary"
-                className="w-100 d-flex align-items-center justify-content-center gap-2 mb-3"
-                onClick={handleGoogle}
-                disabled={loading}
-              >
-                {/* Google "G" SVG logo */}
-                <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-                  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-                  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-                  <path fill="#FBBC05" d="M10.53 28.59c-.5-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-                  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-                </svg>
-                Continue with Google
-              </Button>
-
-              <div className="sf-divider mb-3">
-                <span>or</span>
-              </div>
-
-              {/* Email/password tabs */}
-              <Tabs
-                activeKey={tab}
-                onSelect={k => { setTab(k); setError(''); }}
-                className="mb-3 sf-login-tabs"
-              >
-                <Tab eventKey="signin" title="Sign In">
-                  <Form onSubmit={handleEmailSubmit} noValidate>
-                    <Form.Group className="mb-3" controlId="login-email">
-                      <Form.Label>Email address</Form.Label>
-                      <Form.Control
-                        type="email"
-                        placeholder="you@example.com"
-                        value={email}
-                        onChange={e => setEmail(e.target.value)}
-                        required
-                        autoComplete="email"
-                      />
-                    </Form.Group>
-                    <Form.Group className="mb-4" controlId="login-password">
-                      <Form.Label>Password</Form.Label>
-                      <Form.Control
-                        type="password"
-                        placeholder="••••••••"
-                        value={password}
-                        onChange={e => setPassword(e.target.value)}
-                        required
-                        autoComplete="current-password"
-                      />
-                    </Form.Group>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      className="w-100"
-                      disabled={loading}
-                    >
-                      {loading ? 'Signing in…' : 'Sign In'}
-                    </Button>
-                  </Form>
-                </Tab>
-
-                <Tab eventKey="signup" title="Create Account">
-                  <Form onSubmit={handleEmailSubmit} noValidate>
-                    <Form.Group className="mb-3" controlId="signup-email">
-                      <Form.Label>Email address</Form.Label>
-                      <Form.Control
-                        type="email"
-                        placeholder="you@example.com"
-                        value={email}
-                        onChange={e => setEmail(e.target.value)}
-                        required
-                        autoComplete="email"
-                      />
-                    </Form.Group>
-                    <Form.Group className="mb-4" controlId="signup-password">
-                      <Form.Label>Password</Form.Label>
-                      <Form.Control
-                        type="password"
-                        placeholder="At least 8 characters"
-                        value={password}
-                        onChange={e => setPassword(e.target.value)}
-                        required
-                        autoComplete="new-password"
-                        aria-describedby="signup-password-hint"
-                      />
-                      {showPwMeter && (
-                        <div className="sf-pw-meter" aria-hidden="true">
-                          {[0, 1, 2, 3].map(i => (
-                            <span
-                              key={i}
-                              className={`sf-pw-seg${i < pwCheck.score ? ` sf-pw-seg-${pwCheck.label.toLowerCase()}` : ''}`}
-                            />
-                          ))}
-                        </div>
-                      )}
-                      <Form.Text id="signup-password-hint" className="sf-pw-hint">
-                        {pwCheck.isValid
-                          ? `Strength: ${pwCheck.label}`
-                          : showPwMeter
-                          ? pwCheck.message
-                          : 'Use at least 8 characters.'}
-                      </Form.Text>
-                    </Form.Group>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      className="w-100"
-                      disabled={loading || !pwCheck.isValid}
-                    >
-                      {loading ? 'Creating account…' : 'Create Account'}
-                    </Button>
-                  </Form>
-                </Tab>
-              </Tabs>
-            </Card.Body>
-          </Card>
-
-          <div className="text-center mt-4">
-            <Link to="/" className="sf-guest-link">← Back to StudyFlow</Link>
-          </div>
+      <form
+        id="auth-email-panel" role="tabpanel" aria-labelledby={`auth-tab-${tab}`}
+        onSubmit={handleEmailSubmit} noValidate className="sfx-form"
+      >
+        <div className="sfx-field">
+          <label htmlFor="auth-email">Email</label>
+          <input
+            id="auth-email" className="sfx-input" type="email" placeholder="you@school.edu"
+            value={email} onChange={e => setEmail(e.target.value)}
+            required autoComplete="email" inputMode="email"
+          />
         </div>
-      </Container>
-    </main>
+        <div className="sfx-field">
+          <label htmlFor="auth-password">Password</label>
+          <div className="sfx-input-wrap">
+            <input
+              id="auth-password" className="sfx-input" type={showPw ? 'text' : 'password'}
+              placeholder={isSignup ? 'At least 8 characters' : '••••••••'}
+              value={password} onChange={e => setPassword(e.target.value)}
+              required autoComplete={isSignup ? 'new-password' : 'current-password'}
+              aria-describedby={isSignup ? 'auth-password-hint' : undefined}
+            />
+            <button
+              type="button" className="sfx-input-btn" onClick={() => setShowPw(v => !v)}
+              aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw}
+            >
+              <EyeIcon off={showPw} />
+            </button>
+          </div>
+          {isSignup && (
+            <>
+              {showPwMeter && (
+                <div className="sfx-meter" aria-hidden="true">
+                  {[0, 1, 2, 3].map(i => (
+                    <span key={i} className={i < pwCheck.score ? `is-${pwCheck.label.toLowerCase()}` : ''} />
+                  ))}
+                </div>
+              )}
+              <p id="auth-password-hint" className="sfx-hint">
+                {pwCheck.isValid
+                  ? `Strength: ${pwCheck.label}`
+                  : showPwMeter
+                    ? pwCheck.message
+                    : 'Use at least 8 characters.'}
+              </p>
+            </>
+          )}
+        </div>
+        <button
+          type="submit" className="sfx-btn sfx-btn-primary sfx-btn-block"
+          disabled={loading || (isSignup && !pwCheck.isValid)}
+        >
+          {loading
+            ? (isSignup ? 'Creating account…' : 'Signing in…')
+            : (isSignup ? 'Create account' : 'Sign in')}
+        </button>
+      </form>
+
+      {!hasCode && (
+        <p className="sfx-auth-alt">
+          Got an invite? <Link to="/invite">Join StudyFlow</Link>
+        </p>
+      )}
+    </AuthShell>
   );
 }

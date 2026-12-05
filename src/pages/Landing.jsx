@@ -1,475 +1,389 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Container, Row, Col, Button } from 'react-bootstrap';
+import {
+  ArrowRightIcon, CalendarBlankIcon, ChartLineUpIcon, DownloadSimpleIcon, FlameIcon,
+  TargetIcon, TicketIcon, TimerIcon,
+} from '@phosphor-icons/react';
 import BrandMark from '../components/BrandMark';
-import DeskClock from '../components/DeskClock';
+import FocusOrb from '../landing/FocusOrb';
+import ProductMock from '../landing/ProductMock';
+import { useScrollFx } from '../landing/useScrollFx';
+import '../styles/landing.css';
 
-/* ------------------------------------------------------------------ *
- * Icons — stroke style matches the rest of the app (Sidebar/Login).  *
- * ------------------------------------------------------------------ */
-const IconTimer = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="13" r="8" />
-    <path d="M12 9v4l2.5 2" />
-    <path d="M9 2h6" />
-  </svg>
-);
+// StudyFlow's public front door (Dec 2026 rebuild): a warm graphite stage, one
+// chromatic orange accent, a live 3D focus core and scroll-driven reveals.
+// Nothing here claims users, schools or reviews we can't show.
 
-const IconSubjects = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z" />
-    <path d="M8 4v16" />
-    <path d="M12 9h4" />
-    <path d="M12 13h4" />
-  </svg>
-);
+const MODES = ['Pomodoro', 'Custom countdown', 'Stopwatch', 'Breaks', 'Weekly goals', 'Week planner', 'Reminders', 'Streaks', 'Heatmap', 'Focus ratings', 'CSV export'];
 
-const IconChart = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 20V10" />
-    <path d="M10 20V4" />
-    <path d="M16 20v-7" />
-    <path d="M22 20H2" />
-  </svg>
-);
-
-const IconFlame = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 2c1 3 4 4.5 4 8a4 4 0 0 1-8 0c0-1.2.4-2 1-2.8C9 9 9 11 11 11c0-2 1-4-1-7 2 1 3 2.5 3 4" />
-    <path d="M7 14a5 5 0 0 0 10 0c0-1.5-.6-2.8-1.5-4" />
-  </svg>
-);
-
-const IconHistory = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-    <path d="M3 4v4h4" />
-    <path d="M12 8v4l3 2" />
-  </svg>
-);
-
-const IconExport = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 15V3" />
-    <path d="M8 7l4-4 4 4" />
-    <path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5" />
-  </svg>
-);
-
-const IconCheck = () => (
-  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 10.5l3.5 3.5L16 5.5" />
-  </svg>
-);
-
-const FEATURES = [
-  {
-    icon: <IconTimer />,
-    tone: 'blue',
-    title: 'Deep Work Timer',
-    body: 'A distraction-free focus timer built for long, uninterrupted study blocks. Log a distraction without breaking flow.',
-  },
-  {
-    icon: <IconSubjects />,
-    tone: 'violet',
-    title: 'Organize by Subject',
-    body: 'Group every session under color-coded subjects so you always know where your hours are really going.',
-  },
-  {
-    icon: <IconHistory />,
-    tone: 'teal',
-    title: 'Session History',
-    body: 'Every block is saved automatically. Revisit, filter, and reflect on exactly how each study day unfolded.',
-  },
-  {
-    icon: <IconChart />,
-    tone: 'green',
-    title: 'Analytics & Insights',
-    body: 'Weekly trends, hour-of-day heatmaps, study-debt and what-if planning turn raw minutes into a plan.',
-  },
-  {
-    icon: <IconFlame />,
-    tone: 'amber',
-    title: 'Streaks & Goals',
-    body: 'Keep momentum with daily streaks and goal tracking that reward consistency over cramming.',
-  },
-  {
-    icon: <IconExport />,
-    tone: 'rose',
-    title: 'Import & Export',
-    body: 'Bring history in or take it with you. CSV import and export keep your data portable and yours.',
-  },
+const SUBJECT_OBJECTS = [
+  '/desk/mark-book-dark.webp',
+  '/desk/mark-hourglass-dark.webp',
+  '/desk/mark-code-keycap-dark.webp',
+  '/desk/mark-flask-dark.webp',
+  '/desk/mark-headphones-dark.webp',
+  '/desk/mark-globe-dark.webp',
 ];
+
+// A deterministic "study calendar" so the heatmap looks lived-in without data.
+const HEAT = Array.from({ length: 7 * 18 }, (_, i) => {
+  const v = Math.sin(i * 1.7) * 0.5 + Math.sin(i * 0.31) * 0.35 + 0.45;
+  return Math.max(0, Math.min(4, Math.round(v * 4)));
+});
 
 const STEPS = [
   {
-    num: '01',
-    tone: 'blue',
-    title: 'Pick a subject & start',
-    body: 'Choose what you’re working on and hit start. The timer keeps you locked into a single deep-work block.',
+    k: 'plan',
+    title: 'Plan the week you want.',
+    body: 'Set an hour goal for every subject, then block time Sunday to Saturday around your classes.',
+    read: '6h', sub: 'Algorithms goal',
   },
   {
-    num: '02',
-    tone: 'violet',
-    title: 'Stay in flow',
-    body: 'Log distractions in one tap without stopping the clock, so your focus data stays honest and complete.',
+    k: 'focus',
+    title: 'Start in one tap. Stay in it.',
+    body: 'Pomodoro, a custom countdown or a stopwatch. Breaks are logged on their own, so focus time stays honest.',
+    read: '47:12', sub: 'Pomodoro running',
   },
   {
-    num: '03',
-    tone: 'teal',
-    title: 'Review & improve',
-    body: 'See streaks, trends, and where your time goes, then plan next week with data, not guesswork.',
+    k: 'review',
+    title: 'See exactly where it went.',
+    body: 'Save each session with a focus rating and notes. Goals, streaks, trends and the heatmap update the moment you do.',
+    read: '92%', sub: 'Week goal reached',
   },
 ];
 
-const TESTIMONIALS = [
-  {
-    quote: 'StudyFlow finally made my study hours visible. Seeing the streak grow is weirdly addictive, in a good way.',
-    name: 'Maya R.',
-    role: 'Pre-med student',
-  },
-  {
-    quote: 'The analytics caught that I was overspending on one subject and ignoring another. Fixed my whole exam plan.',
-    name: 'Daniel K.',
-    role: 'CS undergrad',
-  },
-  {
-    quote: 'Clean, fast, and it just tracks what matters. I dropped three other apps after a week with this.',
-    name: 'Priya S.',
-    role: 'Grad researcher',
-  },
-];
+const BellIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 9a6 6 0 1 1 12 0c0 4.5 1.6 6.4 2.2 7H3.8C4.4 15.4 6 13.5 6 9Z" />
+    <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+  </svg>
+);
+
+const BookIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z" />
+    <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />
+    <path d="M9 7.5h7" />
+  </svg>
+);
 
 export default function Landing() {
+  const rootRef = useRef(null);
   const [scrolled, setScrolled] = useState(false);
+  useScrollFx(rootRef);
 
-  // SEO: set a descriptive title while on the marketing page, restore on leave.
   useEffect(() => {
     const prev = document.title;
-    document.title = 'StudyFlow: Your personal deep work engine for focused study';
+    document.title = 'StudyFlow: make every study hour count';
     return () => { document.title = prev; };
   }, []);
 
-  // Subtle navbar elevation once the user scrolls past the hero fold.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => setScrolled(window.scrollY > 16);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  return (
-    <div className="sf-landing">
-      {/* ---------------------------------------------------------------- *
-       * Top navigation                                                    *
-       * ---------------------------------------------------------------- */}
-      <header className={`sf-lnav${scrolled ? ' sf-lnav-scrolled' : ''}`}>
-        <Container className="sf-lnav-inner">
-          <Link to="/" className="sf-lnav-brand" aria-label="StudyFlow home">
-            <BrandMark size={38} tone="light" />
-            <span className="sf-lnav-brand-name">StudyFlow</span>
-          </Link>
+  const year = new Date().getFullYear();
 
-          <nav className="sf-lnav-links" aria-label="Primary">
+  return (
+    <div className="sfx" ref={rootRef}>
+      <header className={`sfx-nav${scrolled ? ' is-scrolled' : ''}`}>
+        <div className="sfx-nav-inner">
+          <Link to="/" className="sfx-brand" aria-label="StudyFlow home">
+            <BrandMark size={34} tone="dark" />
+            <span>StudyFlow</span>
+          </Link>
+          <nav className="sfx-nav-links" aria-label="Primary">
+            <a href="#product">Product</a>
             <a href="#features">Features</a>
             <a href="#how">How it works</a>
-            <a href="#pricing">Pricing</a>
           </nav>
-
-          <div className="sf-lnav-actions">
-            <Link to="/login" className="sf-lnav-signin">Sign in</Link>
-            <Button as={Link} to="/invite" variant="primary" className="sf-lnav-cta">
-              Join
-            </Button>
+          <div className="sfx-nav-actions">
+            <Link to="/login" className="sfx-link">Sign in</Link>
+            <Link to="/invite" className="sfx-btn sfx-btn-primary sfx-btn-sm">Join StudyFlow</Link>
           </div>
-        </Container>
+        </div>
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {/* -------------------------------------------------------------- *
-         * Hero                                                            *
-         * -------------------------------------------------------------- */}
-        <section className="sf-hero">
-          <Container>
-            <Row className="align-items-center g-5">
-              <Col lg={6}>
-                <span className="sf-eyebrow">Deep work, measured.</span>
-                <h1 className="sf-hero-title">
-                  Turn scattered study time into <span className="sf-grad">focused progress</span>.
-                </h1>
-                <p className="sf-hero-sub">
-                  StudyFlow is a distraction-free focus timer and study tracker. Run deep-work
-                  sessions, organize them by subject, and watch streaks and analytics reveal
-                  exactly how your hours add up.
-                </p>
-                <div className="sf-hero-cta">
-                  <Button as={Link} to="/invite" variant="primary" size="lg" className="sf-btn-lg">
-                    Join with your invite
-                  </Button>
-                  <Button as={Link} to="/login" variant="outline-primary" size="lg" className="sf-btn-lg">
-                    Sign in →
-                  </Button>
-                </div>
-                <p className="sf-hero-note">StudyFlow is invite-only for now. You’ll need a code to join.</p>
-              </Col>
+        {/* Hero */}
+        <section className="sfx-hero" data-progress="exit" data-orb-host>
+          <div className="sfx-hero-bg" aria-hidden="true">
+            <div className="sfx-grid" />
+            <div className="sfx-glow sfx-glow-a" />
+            <div className="sfx-glow sfx-glow-b" />
+          </div>
 
-              <Col lg={6}>
-                <div className="sf-hero-art">
-                  <div className="sf-landing-clock" aria-hidden="true">
-                    <DeskClock progress={0.68} seconds={0}>
-                      <span className="sf-landing-clock-label">Focus session</span>
-                      <span className="sf-landing-clock-time">25:00</span>
-                      <span className="sf-landing-clock-caption">Ready when you are</span>
-                    </DeskClock>
-                  </div>
-                </div>
-              </Col>
-            </Row>
+          <div className="sfx-hero-inner">
+            <div className="sfx-hero-copy">
+              <Link to="/invite" className="sfx-pill sfx-rise" style={{ '--d': '0ms' }}>
+                <span className="sfx-pill-dot" />
+                Invite-only. Freshly rebuilt.
+                <ArrowRightIcon size={14} weight="bold" />
+              </Link>
+              <h1 className="sfx-h1 sfx-rise" style={{ '--d': '90ms' }}>
+                Make every study hour <em className="sfx-chroma">count.</em>
+              </h1>
+              <p className="sfx-lede sfx-rise" style={{ '--d': '180ms' }}>
+                StudyFlow is screen time for studying. Track real focus per subject, hit weekly
+                goals, and plan your week around classes, all on one calm desk.
+              </p>
+              <div className="sfx-cta-row sfx-rise" style={{ '--d': '270ms' }}>
+                <Link to="/invite" className="sfx-btn sfx-btn-primary sfx-btn-lg">
+                  Join with your invite
+                  <ArrowRightIcon size={18} weight="bold" />
+                </Link>
+                <Link to="/login" className="sfx-btn sfx-btn-ghost sfx-btn-lg">Sign in</Link>
+              </div>
+              <p className="sfx-fine sfx-rise" style={{ '--d': '360ms' }}>
+                Got a code? Enter it, continue with Google, and you’re in.
+              </p>
+            </div>
 
-            {/* Social-proof strip (placeholder) */}
-            <div className="sf-proof">
-              <span>Loved by focused students at</span>
-              <div className="sf-proof-logos" aria-hidden="true">
-                <span>Wisconsin</span>
-                <span>Berkeley</span>
-                <span>NYU</span>
-                <span>Toronto</span>
-                <span>Imperial</span>
+            <div className="sfx-hero-stage">
+              <FocusOrb className="sfx-hero-orb" />
+              <div className="sfx-float sfx-float-a" aria-hidden="true">
+                <span className="sfx-float-icon"><TimerIcon size={16} weight="fill" /></span>
+                <span><b>47:12</b> Pomodoro</span>
+              </div>
+              <div className="sfx-float sfx-float-b" aria-hidden="true">
+                <span className="sfx-float-icon"><FlameIcon size={16} weight="fill" /></span>
+                <span><b>12-day</b> streak</span>
+              </div>
+              <div className="sfx-float sfx-float-c" aria-hidden="true">
+                <span className="sfx-float-icon"><TargetIcon size={16} weight="fill" /></span>
+                <span>Algorithms <b>5.5 / 6h</b></span>
               </div>
             </div>
-          </Container>
+          </div>
+
+          <a href="#product" className="sfx-scrollcue" aria-label="Scroll to the product">
+            <span />
+          </a>
         </section>
 
-        {/* -------------------------------------------------------------- *
-         * Features                                                        *
-         * -------------------------------------------------------------- */}
-        <section className="sf-section" id="features">
-          <Container>
-            <div className="sf-section-head">
-              <span className="sf-eyebrow">Everything in one place</span>
-              <h2 className="sf-section-title">A complete deep-work workflow</h2>
-              <p className="sf-section-sub">
-                From the first focused minute to your end-of-week review, StudyFlow handles the
-                whole loop, so you can spend your energy studying, not managing tools.
-              </p>
-            </div>
+        {/* Mode ticker */}
+        <div className="sfx-ticker" aria-hidden="true">
+          <div className="sfx-ticker-track">
+            {[...MODES, ...MODES].map((m, i) => (
+              <span key={i}>{m}<i /></span>
+            ))}
+          </div>
+        </div>
 
-            <Row className="g-4">
-              {FEATURES.map(f => (
-                <Col md={6} lg={4} key={f.title}>
-                  <div className="sf-feature-card">
-                    <div className={`sf-feature-icon sf-fi-${f.tone}`} aria-hidden="true">{f.icon}</div>
-                    <h3 className="sf-feature-title">{f.title}</h3>
-                    <p className="sf-feature-body">{f.body}</p>
+        {/* Product reveal */}
+        <section className="sfx-section sfx-product" id="product" data-progress="enter">
+          <div className="sfx-head" data-reveal>
+            <span className="sfx-eyebrow">The desk</span>
+            <h2 className="sfx-h2">Your whole week on <em className="sfx-chroma">one screen.</em></h2>
+            <p className="sfx-sub">
+              Timer, goals, plan and progress live side by side. Start a session and watch the week
+              fill in as you work.
+            </p>
+          </div>
+          <div className="sfx-mock-stage">
+            <div className="sfx-mock-glow" aria-hidden="true" />
+            <ProductMock />
+          </div>
+          <p className="sfx-caption">Sample data shown. Yours fills in as you study.</p>
+        </section>
+
+        {/* Bento features */}
+        <section className="sfx-section" id="features">
+          <div className="sfx-head" data-reveal>
+            <span className="sfx-eyebrow">Features</span>
+            <h2 className="sfx-h2">Everything a focused week <em className="sfx-chroma">needs.</em></h2>
+            <p className="sfx-sub">Nothing to manage. Every saved minute feeds the rest.</p>
+          </div>
+
+          <div className="sfx-bento">
+            <article className="sfx-card sfx-card-timer" data-tilt data-reveal>
+              <div className="sfx-card-spot" aria-hidden="true" />
+              <div className="sfx-card-icon"><TimerIcon size={22} /></div>
+              <h3>Four timers, one honest number</h3>
+              <p>Pomodoro, custom countdown, stopwatch and breaks. Break time never pads your focus total.</p>
+              <div className="sfx-modes" aria-hidden="true">
+                <span className="is-on">Pomodoro</span><span>Custom</span><span>Stopwatch</span><span>Break</span>
+              </div>
+              <div className="sfx-dial" aria-hidden="true">
+                <svg viewBox="0 0 200 200">
+                  <circle cx="100" cy="100" r="84" className="sfx-dial-track" />
+                  <circle cx="100" cy="100" r="84" className="sfx-dial-fill" transform="rotate(-90 100 100)" />
+                  {Array.from({ length: 60 }, (_, i) => (
+                    <line
+                      key={i} x1="100" y1="6" x2="100" y2={i % 5 === 0 ? 15 : 10}
+                      transform={`rotate(${i * 6} 100 100)`} className="sfx-dial-tick"
+                    />
+                  ))}
+                </svg>
+                <span>25:00</span>
+              </div>
+            </article>
+
+            <article className="sfx-card sfx-card-subjects" data-tilt data-reveal style={{ '--d': '80ms' }}>
+              <div className="sfx-card-spot" aria-hidden="true" />
+              <div className="sfx-card-icon"><BookIcon /></div>
+              <h3>A desk object for every subject</h3>
+              <p>Pick a color and one of 48 rendered objects. Your subject carries them through every chart.</p>
+              <div className="sfx-objects">
+                {SUBJECT_OBJECTS.map((src, i) => (
+                  <img key={src} src={src} alt="" loading="lazy" width="96" height="96" style={{ '--i': i }} />
+                ))}
+              </div>
+            </article>
+
+            <article className="sfx-card sfx-card-goals" data-tilt data-reveal style={{ '--d': '120ms' }}>
+              <div className="sfx-card-spot" aria-hidden="true" />
+              <div className="sfx-card-icon"><TargetIcon size={22} /></div>
+              <h3>Goals you earn</h3>
+              <p>Planning sets the intention. Only saved study moves the bar.</p>
+              <div className="sfx-goalbars" aria-hidden="true">
+                {[92, 64, 48, 100].map((w, i) => (
+                  <span key={i} style={{ '--w': `${w}%`, '--i': i }} />
+                ))}
+              </div>
+            </article>
+
+            <article className="sfx-card sfx-card-plan" data-tilt data-reveal style={{ '--d': '60ms' }}>
+              <div className="sfx-card-spot" aria-hidden="true" />
+              <div className="sfx-card-icon"><CalendarBlankIcon size={22} /></div>
+              <h3>A week planner that bends</h3>
+              <p>Sunday to Saturday, with what you logged under each day and progress beside each subject.</p>
+              <div className="sfx-week" aria-hidden="true">
+                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                  <div key={i} className="sfx-week-col" style={{ '--i': i }}>
+                    <i style={{ '--h': `${[30, 70, 55, 85, 60, 40, 45][i]}%` }} />
+                    <i className="is-alt" style={{ '--h': `${[20, 35, 45, 25, 50, 15, 30][i]}%` }} />
+                    <span>{d}</span>
                   </div>
-                </Col>
-              ))}
-            </Row>
-          </Container>
+                ))}
+              </div>
+            </article>
+
+            <article className="sfx-card sfx-card-stats" data-tilt data-reveal style={{ '--d': '100ms' }}>
+              <div className="sfx-card-spot" aria-hidden="true" />
+              <div className="sfx-card-icon"><ChartLineUpIcon size={22} /></div>
+              <h3>Statistics that answer questions</h3>
+              <p>When you focus best, which subject is slipping, and how consistent you really are.</p>
+              <div className="sfx-heat" aria-hidden="true">
+                {HEAT.map((v, i) => <i key={i} className={`l${v}`} />)}
+              </div>
+            </article>
+
+            <article className="sfx-card sfx-card-remind" data-tilt data-reveal style={{ '--d': '140ms' }}>
+              <div className="sfx-card-spot" aria-hidden="true" />
+              <div className="sfx-card-icon"><BellIcon /></div>
+              <h3>Reminders in plain words</h3>
+              <p>Type it the way you’d say it, and StudyFlow nudges you on time.</p>
+              <div className="sfx-toasts" aria-hidden="true">
+                <span><b>8:00 PM</b> Review lecture 14</span>
+                <span><b>Fri</b> Problem set 6 due</span>
+              </div>
+            </article>
+
+            <article className="sfx-card sfx-card-data" data-tilt data-reveal style={{ '--d': '180ms' }}>
+              <div className="sfx-card-spot" aria-hidden="true" />
+              <div className="sfx-card-icon"><DownloadSimpleIcon size={22} /></div>
+              <h3>Your data stays yours</h3>
+              <p>Import and export every session as CSV, any time.</p>
+              <div className="sfx-csv" aria-hidden="true">
+                <div className="sfx-csv-name">sessions.csv</div>
+                <code><b>date,subject,minutes,focus</b><br />2026-12-01,Algorithms,50,5<br />2026-12-01,Economics,25,4<br />2026-12-02,Systems,45,5</code>
+              </div>
+            </article>
+          </div>
         </section>
 
-        {/* -------------------------------------------------------------- *
-         * How it works                                                    *
-         * -------------------------------------------------------------- */}
-        <section className="sf-section sf-section-alt" id="how">
-          <Container>
-            <div className="sf-section-head">
-              <span className="sf-eyebrow">How it works</span>
-              <h2 className="sf-section-title">Three steps to deeper focus</h2>
-              <p className="sf-section-sub">
-                No setup ceremony. Start a session in seconds and let the data build itself.
-              </p>
-            </div>
-
-            <Row className="g-4">
-              {STEPS.map(s => (
-                <Col md={4} key={s.num}>
-                  <div className="sf-step">
-                    <div className={`sf-step-num sf-fi-${s.tone}`}>{s.num}</div>
-                    <h3 className="sf-step-title">{s.title}</h3>
-                    <p className="sf-step-body">{s.body}</p>
-                  </div>
-                </Col>
-              ))}
-            </Row>
-          </Container>
-        </section>
-
-        {/* -------------------------------------------------------------- *
-         * Analytics / streak preview                                      *
-         * -------------------------------------------------------------- */}
-        <section className="sf-section" id="analytics">
-          <Container>
-            <Row className="align-items-center g-5">
-              <Col lg={6}>
-                <span className="sf-eyebrow">Insights that actually help</span>
-                <h2 className="sf-section-title sf-text-start">See your effort, then improve it</h2>
-                <p className="sf-section-sub sf-text-start">
-                  StudyFlow turns every logged minute into a picture you can act on: when you
-                  focus best, which subjects you’re neglecting, and how far you are from your goals.
-                </p>
-                <ul className="sf-check-list">
-                  <li><span aria-hidden="true"><IconCheck /></span>Weekly trends and hour-of-day heatmaps</li>
-                  <li><span aria-hidden="true"><IconCheck /></span>Study-debt tracking and what-if planning</li>
-                  <li><span aria-hidden="true"><IconCheck /></span>Streaks and goals that reward consistency</li>
-                  <li><span aria-hidden="true"><IconCheck /></span>Per-subject breakdowns at a glance</li>
-                </ul>
-              </Col>
-
-              <Col lg={6}>
-                <div className="sf-preview">
-                  <div className="sf-preview-row">
-                    <div className="sf-preview-kpi">
-                      <div className="sf-preview-kpi-label">Focus this week</div>
-                      <div className="sf-preview-kpi-value">18h 42m</div>
+        {/* Sticky session story */}
+        <section className="sfx-story" id="how" data-progress="sticky" data-steps="3" data-step="0">
+          <div className="sfx-story-sticky">
+            <div className="sfx-story-inner">
+              <div className="sfx-story-visual" aria-hidden="true">
+                <div className="sfx-story-ring">
+                  <svg viewBox="0 0 240 240">
+                    <defs>
+                      <linearGradient id="sfxStoryGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stopColor="#FFDFC2" />
+                        <stop offset=".5" stopColor="#FF9C42" />
+                        <stop offset="1" stopColor="#F97316" />
+                      </linearGradient>
+                    </defs>
+                    <circle cx="120" cy="120" r="100" className="sfx-story-track" />
+                    <circle cx="120" cy="120" r="100" className="sfx-story-fill" transform="rotate(-90 120 120)" />
+                  </svg>
+                  {STEPS.map((s, i) => (
+                    <div key={s.k} className="sfx-story-read" data-for={i}>
+                      <strong>{s.read}</strong>
+                      <span>{s.sub}</span>
                     </div>
-                    <div className="sf-preview-kpi">
-                      <div className="sf-preview-kpi-label">Current streak</div>
-                      <div className="sf-preview-kpi-value">12 days</div>
-                    </div>
-                  </div>
-                  <div className="sf-preview-bars" aria-hidden="true">
-                    {[42, 68, 30, 84, 56, 92, 48].map((h, i) => (
-                      <div className="sf-preview-bar-wrap" key={i}>
-                        <div className="sf-preview-bar" style={{ height: `${h}%` }} />
-                        <span className="sf-preview-bar-day">{['M', 'T', 'W', 'T', 'F', 'S', 'S'][i]}</span>
+                  ))}
+                </div>
+              </div>
+              <div className="sfx-story-copy">
+                <span className="sfx-eyebrow">How it works</span>
+                <h2 className="sfx-h2 sfx-text-left">Plan. Focus. <em className="sfx-chroma">Review.</em></h2>
+                <ol className="sfx-steps">
+                  {STEPS.map((s, i) => (
+                    <li key={s.k} data-for={i}>
+                      <span className="sfx-step-num">0{i + 1}</span>
+                      <div>
+                        <h3>{s.title}</h3>
+                        <p>{s.body}</p>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              </Col>
-            </Row>
-          </Container>
-        </section>
-
-        {/* -------------------------------------------------------------- *
-         * Testimonials                                                    *
-         * -------------------------------------------------------------- */}
-        <section className="sf-section sf-section-alt" id="testimonials">
-          <Container>
-            <div className="sf-section-head">
-              <span className="sf-eyebrow">Social proof</span>
-              <h2 className="sf-section-title">Students get more done with StudyFlow</h2>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
-            <Row className="g-4">
-              {TESTIMONIALS.map(t => (
-                <Col md={4} key={t.name}>
-                  <figure className="sf-quote">
-                    <blockquote className="sf-quote-body">“{t.quote}”</blockquote>
-                    <figcaption className="sf-quote-author">
-                      <span className="sf-quote-avatar" aria-hidden="true">{t.name[0]}</span>
-                      <span>
-                        <span className="sf-quote-name">{t.name}</span>
-                        <span className="sf-quote-role">{t.role}</span>
-                      </span>
-                    </figcaption>
-                  </figure>
-                </Col>
-              ))}
-            </Row>
-          </Container>
+          </div>
         </section>
 
-        {/* -------------------------------------------------------------- *
-         * Pricing (placeholder for future premium)                        *
-         * -------------------------------------------------------------- */}
-        <section className="sf-section" id="pricing">
-          <Container>
-            <div className="sf-section-head">
-              <span className="sf-eyebrow">Pricing</span>
-              <h2 className="sf-section-title">Start free, upgrade when you’re ready</h2>
-              <p className="sf-section-sub">
-                Everything you need to build a focused study habit is free today. Premium is on the way.
-              </p>
-            </div>
-
-            <Row className="g-4 justify-content-center">
-              <Col md={6} lg={5}>
-                <div className="sf-price-card">
-                  <div className="sf-price-name">Free</div>
-                  <div className="sf-price-amount">$0<span>/forever</span></div>
-                  <p className="sf-price-desc">For students who want to track focus and build a streak.</p>
-                  <ul className="sf-check-list">
-                    <li><span aria-hidden="true"><IconCheck /></span>Unlimited focus sessions</li>
-                    <li><span aria-hidden="true"><IconCheck /></span>Subjects, streaks & goals</li>
-                    <li><span aria-hidden="true"><IconCheck /></span>Full analytics dashboard</li>
-                    <li><span aria-hidden="true"><IconCheck /></span>CSV import & export</li>
-                  </ul>
-                  <Button as={Link} to="/invite" variant="primary" className="w-100 sf-btn-lg">
-                    Join with your invite
-                  </Button>
-                </div>
-              </Col>
-
-              <Col md={6} lg={5}>
-                <div className="sf-price-card sf-price-card-soon">
-                  <div className="sf-price-badge">Coming soon</div>
-                  <div className="sf-price-name">Premium</div>
-                  <div className="sf-price-amount sf-price-amount-muted">Later<span>/stay tuned</span></div>
-                  <p className="sf-price-desc">For power users who want more automation and depth.</p>
-                  <ul className="sf-check-list sf-check-list-muted">
-                    <li><span aria-hidden="true"><IconCheck /></span>Everything in Free</li>
-                    <li><span aria-hidden="true"><IconCheck /></span>Advanced reports & exports</li>
-                    <li><span aria-hidden="true"><IconCheck /></span>Calendar & integrations</li>
-                    <li><span aria-hidden="true"><IconCheck /></span>Smart focus recommendations</li>
-                  </ul>
-                  <Button variant="outline-primary" className="w-100 sf-btn-lg" disabled>
-                    Join the waitlist
-                  </Button>
-                </div>
-              </Col>
-            </Row>
-          </Container>
+        {/* Facts */}
+        <section className="sfx-section sfx-facts">
+          <div className="sfx-facts-grid">
+            <div data-reveal><strong>1 tap</strong><span>to start a session from your dashboard</span></div>
+            <div data-reveal style={{ '--d': '80ms' }}><strong>4</strong><span>timer modes, with breaks kept apart</span></div>
+            <div data-reveal style={{ '--d': '160ms' }}><strong>0</strong><span>ads, feeds or noise while you work</span></div>
+            <div data-reveal style={{ '--d': '240ms' }}><strong>CSV</strong><span>import and export of your whole history</span></div>
+          </div>
         </section>
 
-        {/* -------------------------------------------------------------- *
-         * Final CTA band                                                  *
-         * -------------------------------------------------------------- */}
-        <section className="sf-cta-band">
-          <Container>
-            <h2 className="sf-cta-title">Ready to do your deepest work?</h2>
-            <p className="sf-cta-sub">StudyFlow is invite-only. Got a code? Join and make every study hour count.</p>
-            <div className="sf-hero-cta sf-cta-buttons">
-              <Button as={Link} to="/invite" variant="light" size="lg" className="sf-btn-lg sf-cta-primary">
+        {/* Final CTA */}
+        <section className="sfx-final">
+          <div className="sfx-final-orb" aria-hidden="true" />
+          <div className="sfx-final-inner" data-reveal>
+            <span className="sfx-eyebrow"><TicketIcon size={14} weight="bold" /> Invite-only</span>
+            <h2 className="sfx-h2">Your desk is <em className="sfx-chroma">ready.</em></h2>
+            <p className="sfx-sub">
+              Enter your code, sign in with Google or email, and your first session is one tap away.
+            </p>
+            <div className="sfx-cta-row sfx-cta-center">
+              <Link to="/invite" className="sfx-btn sfx-btn-primary sfx-btn-lg">
                 Join with your invite
-              </Button>
-              <Button as={Link} to="/login" variant="outline-light" size="lg" className="sf-btn-lg">
-                Sign in →
-              </Button>
+                <ArrowRightIcon size={18} weight="bold" />
+              </Link>
+              <Link to="/login" className="sfx-btn sfx-btn-ghost sfx-btn-lg">I have an account</Link>
             </div>
-          </Container>
+          </div>
         </section>
       </main>
 
-      {/* ---------------------------------------------------------------- *
-       * Footer                                                            *
-       * ---------------------------------------------------------------- */}
-      <footer className="sf-lfooter">
-        <Container>
-          <Row className="g-4">
-            <Col md={4}>
-              <Link to="/" className="sf-lnav-brand" aria-label="StudyFlow home">
-                <BrandMark size={38} tone="light" />
-                <span className="sf-lnav-brand-name">StudyFlow</span>
-              </Link>
-              <p className="sf-lfooter-tag">Your personal deep work engine.</p>
-            </Col>
-            <Col md={4} sm={6}>
-              <div className="sf-lfooter-col-title">Product</div>
-              <a href="#features">Features</a>
-              <a href="#how">How it works</a>
-              <a href="#pricing">Pricing</a>
-            </Col>
-            <Col md={4} sm={6}>
-              <div className="sf-lfooter-col-title">Get started</div>
-              <Link to="/invite">Join with an invite</Link>
-              <Link to="/login">Sign in</Link>
-            </Col>
-          </Row>
-          <div className="sf-lfooter-bottom">
-            <span>© {new Date().getFullYear()} StudyFlow. All rights reserved.</span>
-          </div>
-        </Container>
+      <footer className="sfx-footer">
+        <div className="sfx-footer-inner">
+          <Link to="/" className="sfx-brand" aria-label="StudyFlow home">
+            <BrandMark size={28} tone="dark" />
+            <span>StudyFlow</span>
+          </Link>
+          <nav aria-label="Footer">
+            <a href="#features">Features</a>
+            <a href="#how">How it works</a>
+            <Link to="/invite">Join with an invite</Link>
+            <Link to="/login">Sign in</Link>
+          </nav>
+          <span className="sfx-footer-copy">© {year} StudyFlow</span>
+        </div>
       </footer>
     </div>
   );
